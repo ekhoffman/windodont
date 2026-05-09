@@ -1,0 +1,17 @@
+/*
+  # Lock down framing — prevents clickjacking
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+
+  # Prevent MIME-type sniffing attacks
+  X-Content-Type-Options: nosniff
+
+  # Only send the origin (no path/query) in the Referer header to external sites
+  Referrer-Policy: strict-origin-when-cross-origin
+
+  # Restrict browser features this app has no use for
+  Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=(), usb=()
+
+  # Restrict what the page can load and connect to
+  # connect-src covers fetch() calls — we only talk to Open-Meteo
+  Content-Security-Policy: default-src 'self'; connect-src 'self' https://geocoding-api.open-meteo.com https://api.open-meteo.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'
