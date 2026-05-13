@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import WindowIllustration from './WindowIllustration.jsx'
 import LocationInput from './LocationInput.jsx'
 
@@ -8,11 +9,21 @@ function aqiLabel(aqi) {
   return           { color: 'text-red-500' }
 }
 
+function yesDetailLines(forecastAQI) {
+  const tempLine = "The overnight temperature looks comfortable."
+  const airLine = forecastAQI == null
+    ? "Air quality data isn't available for your area."
+    : forecastAQI <= 50 ? "The air looks clean."
+    : "Air quality is moderate."
+  return { tempLine, airLine }
+}
+
 export default function WindowDecision({ decision, currentTemp, overnightLow, currentAQI, forecastAQI, locationName, reason, onEdit, onCancelEdit, isEditing, onLocation }) {
   const isYes = decision === 'yes'
+  const [showDetail, setShowDetail] = useState(false)
 
   return (
-    <div className="flex flex-col items-center gap-4 w-full max-w-xs">
+    <div className="flex flex-col items-center gap-2 w-full max-w-xs">
       <div className="text-center w-full">
         <h1 className="text-2xl font-semibold text-slate-700 tracking-tight">Windo or Windon't?</h1>
       </div>
@@ -20,19 +31,41 @@ export default function WindowDecision({ decision, currentTemp, overnightLow, cu
       <WindowIllustration state={decision} />
 
       <div className="text-center flex flex-col items-center w-full">
-        <p className={`text-lg font-semibold ${isYes ? 'text-sky-500' : 'text-slate-500'}`}>
-          {isYes ? 'Windo!' : "Windon't."}
-        </p>
+        <div className="flex items-center justify-center gap-1">
+          <p className={`text-lg font-semibold ${isYes ? 'text-sky-500' : 'text-slate-500'}`}>
+            {isYes ? 'Windo!' : "Windon't."}
+          </p>
+          {isYes && (
+            <button
+              onClick={() => setShowDetail(v => !v)}
+              aria-label="Why?"
+              className="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full border-2 border-slate-400 text-slate-400 hover:border-slate-500 hover:text-slate-500 text-[10px] font-bold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            >
+              ?
+            </button>
+          )}
+        </div>
         {reason && (
           <p className="text-slate-400 text-sm mt-0.5">{reason}</p>
         )}
+        <div className={`overflow-hidden transition-all duration-300 w-full ${showDetail ? 'max-h-24' : 'max-h-0'}`}>
+          {(() => {
+            const { tempLine, airLine } = yesDetailLines(forecastAQI)
+            return (
+              <div className="text-xs text-center mt-2 px-2 flex flex-col gap-0.5">
+                <p className="text-slate-400">{tempLine}</p>
+                {airLine && <p className="text-slate-400">{airLine}</p>}
+              </div>
+            )
+          })()}
+        </div>
         {isEditing ? (
           <div className="mt-2 w-full">
             <LocationInput onLocation={onLocation} compact initialValue={locationName} onCancel={onCancelEdit} />
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-center gap-1 mt-1">
+            <div className="flex items-center justify-center gap-1 mt-3">
               <span aria-hidden="true" className="invisible"><PencilIcon /></span>
               <p className="text-slate-500 text-sm">{locationName}</p>
               <button
