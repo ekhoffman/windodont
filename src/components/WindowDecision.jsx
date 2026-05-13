@@ -14,8 +14,7 @@ export default function WindowDecision({ decision, currentTemp, overnightLow, cu
   return (
     <div className="flex flex-col items-center gap-4 w-full max-w-xs">
       <div className="text-center w-full">
-        <h1 className="text-2xl font-semibold text-slate-700 tracking-tight">Windon't</h1>
-        <p className="text-slate-400 text-sm mt-1">Windo or Windon't?</p>
+        <h1 className="text-2xl font-semibold text-slate-700 tracking-tight">Windo or Windon't?</h1>
       </div>
 
       <WindowIllustration state={decision} />
