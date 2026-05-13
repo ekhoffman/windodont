@@ -72,16 +72,27 @@ export async function fetchAQI(latitude, longitude) {
   return { currentAQI, forecastAQI: pm25ToAQI(avgPM25) }
 }
 
+function formatResult(r) {
+  const suffix = (r.country_code === 'US' && r.admin1 ? US_STATE_ABBR[r.admin1] : null) ?? r.country_code ?? null
+  return { name: suffix ? `${r.name}, ${suffix}` : r.name, rawName: r.name, latitude: r.latitude, longitude: r.longitude }
+}
+
+export async function fetchSuggestions(query, count = 5) {
+  const url = `${GEOCODING_URL}?name=${encodeURIComponent(query)}&count=${count}&language=en&format=json`
+  const res = await fetch(url)
+  if (!res.ok) return []
+  const data = await res.json()
+  if (!data.results?.length) return []
+  return data.results.map(formatResult)
+}
+
 export async function geocode(query) {
   const url = `${GEOCODING_URL}?name=${encodeURIComponent(query)}&count=1&language=en&format=json`
   const res = await fetch(url)
   if (!res.ok) throw new Error('Geocoding request failed')
   const data = await res.json()
   if (!data.results?.length) throw new Error(`No location found for "${query}"`)
-  const { name, latitude, longitude, admin1, country_code } = data.results[0]
-  const suffix = (country_code === 'US' && admin1 ? US_STATE_ABBR[admin1] : null) ?? country_code ?? null
-  const displayName = suffix ? `${name}, ${suffix}` : name
-  return { name: displayName, rawName: name, latitude, longitude }
+  return formatResult(data.results[0])
 }
 
 // Returns { currentTemp, overnightLow, daytimeHigh } for the current day / coming overnight window.

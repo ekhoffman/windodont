@@ -1,20 +1,46 @@
-import { useState } from 'react'
-import { geocode } from '../lib/api.js'
+import { useState, useEffect } from 'react'
+import { geocode, fetchSuggestions } from '../lib/api.js'
 
 export default function LocationInput({ onLocation, initialValue = '', onCancel }) {
   const [query, setQuery] = useState(initialValue)
+  const [suggestions, setSuggestions] = useState([])
+  const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
+  useEffect(() => {
+    const trimmed = query.trim()
+    if (trimmed.length < 2) {
+      setSuggestions([])
+      return
+    }
+    const t = setTimeout(async () => {
+      const results = await fetchSuggestions(trimmed)
+      setSuggestions(results)
+      setHighlightedIndex(-1)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [query])
+
+  function selectSuggestion(s) {
+    setSuggestions([])
+    setHighlightedIndex(-1)
+    onLocation(s)
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
+    if (highlightedIndex >= 0 && suggestions[highlightedIndex]) {
+      selectSuggestion(suggestions[highlightedIndex])
+      return
+    }
     const trimmed = query.trim()
     if (!trimmed) return
     setLoading(true)
     setError(null)
+    setSuggestions([])
     try {
-      const location = await geocode(trimmed)
-      onLocation(location)
+      onLocation(await geocode(trimmed))
     } catch (err) {
       setError(err.message)
     } finally {
@@ -22,31 +48,81 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
     }
   }
 
+  function handleKeyDown(e) {
+    if (e.key === 'Escape') {
+      if (suggestions.length > 0) {
+        setSuggestions([])
+      } else {
+        onCancel?.()
+      }
+      return
+    }
+    if (suggestions.length === 0) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setHighlightedIndex(i => Math.min(i + 1, suggestions.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setHighlightedIndex(i => Math.max(i - 1, -1))
+    }
+  }
+
   return (
     <div className="flex flex-col items-center gap-2 w-full">
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
-        <label htmlFor="location-input" className="sr-only">City or zip code</label>
-        <input
-          id="location-input"
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="City or zip code"
-          disabled={loading}
-          autoFocus
-          onFocus={(e) => e.target.select()}
-          onKeyDown={(e) => e.key === 'Escape' && onCancel?.()}
-          className="flex-1 bg-transparent text-slate-500 text-sm placeholder-slate-300 border-b border-slate-200 focus:outline-none focus:border-slate-400 py-1 disabled:opacity-50"
-        />
-        <button
-          type="submit"
-          disabled={loading || !query.trim()}
-          aria-label="Update location"
-          className="text-sky-400 hover:text-sky-500 disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
-        >
-          {loading ? <SpinnerIcon /> : <ArrowIcon />}
-        </button>
-      </form>
+      <div className="relative w-full">
+        <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
+          <label htmlFor="location-input" className="sr-only">City, State or zip code</label>
+          <input
+            id="location-input"
+            type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={suggestions.length > 0}
+            aria-activedescendant={highlightedIndex >= 0 ? `suggestion-${highlightedIndex}` : undefined}
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setError(null) }}
+            placeholder="City, State or zip code"
+            disabled={loading}
+            autoFocus
+            onFocus={(e) => e.target.select()}
+            onKeyDown={handleKeyDown}
+            className="flex-1 bg-transparent text-slate-500 text-sm placeholder-slate-300 border-b border-slate-200 focus:outline-none focus:border-slate-400 py-1 disabled:opacity-50"
+          />
+          <button
+            type="submit"
+            disabled={loading || !query.trim()}
+            aria-label="Search location"
+            className="text-sky-400 hover:text-sky-500 disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+          >
+            {loading ? <SpinnerIcon /> : <ArrowIcon />}
+          </button>
+        </form>
+
+        {suggestions.length > 0 && (
+          <ul
+            role="listbox"
+            className="absolute left-0 right-0 top-full mt-1 z-10 bg-white border border-slate-200 rounded-lg shadow-md overflow-hidden"
+          >
+            {suggestions.map((s, i) => (
+              <li
+                key={`${s.latitude},${s.longitude}`}
+                id={`suggestion-${i}`}
+                role="option"
+                aria-selected={i === highlightedIndex}
+                onMouseDown={(e) => { e.preventDefault(); selectSuggestion(s) }}
+                className={`px-3 py-2 text-sm cursor-pointer ${
+                  i === highlightedIndex
+                    ? 'bg-sky-50 text-sky-600'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {s.name}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       {error && <p role="alert" className="text-red-400 text-xs text-center">{error}</p>}
     </div>
   )
