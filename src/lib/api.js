@@ -81,7 +81,7 @@ export async function geocode(query) {
   const { name, latitude, longitude, admin1, country_code } = data.results[0]
   const suffix = (country_code === 'US' && admin1 ? US_STATE_ABBR[admin1] : null) ?? country_code ?? null
   const displayName = suffix ? `${name}, ${suffix}` : name
-  return { name: displayName, latitude, longitude }
+  return { name: displayName, rawName: name, latitude, longitude }
 }
 
 // Returns { currentTemp, overnightLow, daytimeHigh } for the current day / coming overnight window.

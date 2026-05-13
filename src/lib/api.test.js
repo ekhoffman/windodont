@@ -219,6 +219,7 @@ describe('geocode — display name formatting', () => {
     mockGeocode({ name: 'Austin', admin1: 'Texas', country_code: 'US' })
     const loc = await geocode('Austin')
     expect(loc.name).toBe('Austin, TX')
+    expect(loc.rawName).toBe('Austin')
   })
 
   it('falls back to country_code when US state name is unrecognized', async () => {

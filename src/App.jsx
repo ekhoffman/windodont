@@ -181,7 +181,7 @@ export default function App() {
             <div className="w-full px-6">
               <LocationInput
                 onLocation={handleLocation}
-                initialValue={location.name}
+                initialValue={location.rawName ?? location.name}
                 onCancel={() => setIsEditing(false)}
               />
             </div>
