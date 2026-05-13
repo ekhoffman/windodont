@@ -1,5 +1,61 @@
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search'
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
+const AQI_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
+
+const PM25_BREAKPOINTS = [
+  [0.0,   12.0,  0,   50],
+  [12.1,  35.4,  51,  100],
+  [35.5,  55.4,  101, 150],
+  [55.5,  150.4, 151, 200],
+  [150.5, 250.4, 201, 300],
+  [250.5, 350.4, 301, 400],
+  [350.5, 500.4, 401, 500],
+]
+
+function pm25ToAQI(pm25) {
+  const bp = PM25_BREAKPOINTS.find(([lo, hi]) => pm25 >= lo && pm25 <= hi)
+  if (!bp) return null
+  const [pmLo, pmHi, aqiLo, aqiHi] = bp
+  return Math.round(((aqiHi - aqiLo) / (pmHi - pmLo)) * (pm25 - pmLo) + aqiLo)
+}
+
+export async function fetchAQI(latitude, longitude) {
+  const url =
+    `${AQI_URL}?latitude=${latitude}&longitude=${longitude}` +
+    `&current=pm2_5&hourly=pm2_5&timezone=auto&forecast_days=2`
+  const res = await fetch(url)
+  if (!res.ok) return { currentAQI: null, forecastAQI: null }
+  const data = await res.json()
+
+  const currentAQI = data.current?.pm2_5 != null
+    ? pm25ToAQI(data.current.pm2_5)
+    : null
+
+  const times = data.hourly?.time
+  const pm25Values = data.hourly?.pm2_5
+  if (!times?.length) return { currentAQI, forecastAQI: null }
+
+  const now = new Date()
+  const overnightHours = new Set([22, 23, 0, 1, 2, 3, 4, 5, 6])
+  const overnightPM25 = []
+  let inWindow = false
+  for (let i = 0; i < times.length; i++) {
+    const t = new Date(times[i])
+    if (t < now) continue
+    const hour = parseInt(times[i].slice(11, 13), 10)
+    if (overnightHours.has(hour)) {
+      inWindow = true
+      if (pm25Values[i] != null) overnightPM25.push(pm25Values[i])
+    } else if (inWindow) {
+      break
+    }
+  }
+
+  if (!overnightPM25.length) return { currentAQI, forecastAQI: null }
+  const top4 = [...overnightPM25].sort((a, b) => b - a).slice(0, 4)
+  const avgPM25 = top4.reduce((sum, v) => sum + v, 0) / top4.length
+  return { currentAQI, forecastAQI: pm25ToAQI(avgPM25) }
+}
 
 export async function geocode(query) {
   const url = `${GEOCODING_URL}?name=${encodeURIComponent(query)}&count=1&language=en&format=json`
@@ -11,15 +67,17 @@ export async function geocode(query) {
   return { name, latitude, longitude }
 }
 
-// Returns { overnightLow, daytimeHigh } for the current day / coming overnight window.
+// Returns { currentTemp, overnightLow, daytimeHigh } for the current day / coming overnight window.
 export async function fetchWeatherData(latitude, longitude) {
   const url =
     `${FORECAST_URL}?latitude=${latitude}&longitude=${longitude}` +
-    `&hourly=temperature_2m&temperature_unit=fahrenheit&timezone=auto&forecast_days=2`
+    `&current=temperature_2m&hourly=temperature_2m&temperature_unit=fahrenheit&timezone=auto&forecast_days=2`
 
   const res = await fetch(url)
   if (!res.ok) throw new Error('Weather request failed')
   const data = await res.json()
+
+  const currentTemp = data.current?.temperature_2m ?? null
 
   const times = data.hourly.time
   const temps = data.hourly.temperature_2m
@@ -63,5 +121,5 @@ export async function fetchWeatherData(latitude, longitude) {
   }
 
   if (!overnightTemps.length) throw new Error('No overnight forecast data found')
-  return { overnightLow: Math.min(...overnightTemps), daytimeHigh }
+  return { currentTemp, overnightLow: Math.min(...overnightTemps), daytimeHigh }
 }

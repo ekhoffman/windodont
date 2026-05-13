@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fetchWeatherData } from './api.js'
+import { fetchWeatherData, fetchAQI } from './api.js'
 
 // Build a synthetic Open-Meteo hourly response spanning two days.
 // times are local-format strings (no TZ suffix), as Open-Meteo returns them.
-function makeHourlyResponse({ date, temps }) {
+function makeHourlyResponse({ date, temps, currentTemp = null }) {
   const times = []
   const temperature_2m = []
   for (let day = 0; day < 2; day++) {
@@ -15,7 +15,9 @@ function makeHourlyResponse({ date, temps }) {
       temperature_2m.push(temps[day * 24 + h] ?? 60)
     }
   }
-  return { hourly: { time: times, temperature_2m } }
+  const response = { hourly: { time: times, temperature_2m } }
+  if (currentTemp != null) response.current = { temperature_2m: currentTemp }
+  return response
 }
 
 beforeEach(() => {
@@ -43,11 +45,12 @@ describe('fetchWeatherData — overnight low window', () => {
     temps[1 * 24 + 5] = 60
     temps[1 * 24 + 6] = 61
 
-    const payload = makeHourlyResponse({ date: '2026-05-09', temps })
+    const payload = makeHourlyResponse({ date: '2026-05-09', temps, currentTemp: 68 })
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
 
-    const { overnightLow } = await fetchWeatherData(47.6, -122.3)
-    expect(overnightLow).toBe(55)
+    const result = await fetchWeatherData(47.6, -122.3)
+    expect(result.overnightLow).toBe(55)
+    expect(result.currentTemp).toBe(68)
   })
 
   it('does not mix two overnight windows when checking late at night', async () => {
@@ -72,8 +75,8 @@ describe('fetchWeatherData — overnight low window', () => {
     const payload = makeHourlyResponse({ date: '2026-05-09', temps })
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
 
-    const { overnightLow } = await fetchWeatherData(47.6, -122.3)
-    expect(overnightLow).toBe(55)  // not 39 from tomorrow's window
+    const result = await fetchWeatherData(47.6, -122.3)
+    expect(result.overnightLow).toBe(55)  // not 39 from tomorrow's window
   })
 })
 
@@ -88,11 +91,12 @@ describe('fetchWeatherData — daytime high', () => {
     temps[0 * 24 + 8]  = 70
     temps[0 * 24 + 20] = 72
 
-    const payload = makeHourlyResponse({ date: '2026-05-09', temps })
+    const payload = makeHourlyResponse({ date: '2026-05-09', temps, currentTemp: 72 })
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
 
-    const { daytimeHigh } = await fetchWeatherData(47.6, -122.3)
-    expect(daytimeHigh).toBe(85)
+    const result = await fetchWeatherData(47.6, -122.3)
+    expect(result.daytimeHigh).toBe(85)
+    expect(result.currentTemp).toBe(72)
   })
 
   it('returns null when no daytime hours are found for today', async () => {
@@ -108,9 +112,9 @@ describe('fetchWeatherData — daytime high', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
 
     const result = await fetchWeatherData(47.6, -122.3)
-    // daytimeHigh may be a number (hours 8-20 are in the future) or null — just no throw
     expect(result).toHaveProperty('daytimeHigh')
     expect(result).toHaveProperty('overnightLow')
+    expect(result).toHaveProperty('currentTemp')
   })
 })
 
@@ -134,5 +138,71 @@ describe('fetchWeatherData — error handling', () => {
   it('throws when the fetch itself fails', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false })
     await expect(fetchWeatherData(47.6, -122.3)).rejects.toThrow('Weather request failed')
+  })
+})
+
+describe('fetchAQI', () => {
+  // Build a synthetic Open-Meteo air quality response spanning two days.
+  function makeAQIResponse({ date, pm25ByHour }) {
+    const times = []
+    const pm2_5 = []
+    for (let day = 0; day < 2; day++) {
+      const d = new Date(date)
+      d.setDate(d.getDate() + day)
+      const dateStr = d.toISOString().slice(0, 10)
+      for (let h = 0; h < 24; h++) {
+        times.push(`${dateStr}T${String(h).padStart(2, '0')}:00`)
+        pm2_5.push(pm25ByHour[day * 24 + h] ?? 5)
+      }
+    }
+    return { hourly: { time: times, pm2_5 } }
+  }
+
+  it('returns currentAQI from current block and forecastAQI from overnight top-4 average', async () => {
+    vi.setSystemTime(new Date('2026-05-09T18:00:00'))
+    const pm25 = Array(48).fill(5)
+    pm25[0 * 24 + 22] = 25
+    pm25[0 * 24 + 23] = 30
+    pm25[1 * 24 + 0]  = 40
+    pm25[1 * 24 + 1]  = 35
+    pm25[1 * 24 + 2]  = 20
+
+    const payload = makeAQIResponse({ date: '2026-05-09', pm25ByHour: pm25 })
+    payload.current = { time: '2026-05-09T18:00', pm2_5: 8 }
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
+
+    const { currentAQI, forecastAQI } = await fetchAQI(47.6, -122.3)
+    expect(currentAQI).toBe(33)          // pm25=8 → AQI 33
+    expect(forecastAQI).toBeGreaterThan(80)
+    expect(forecastAQI).toBeLessThan(101)
+  })
+
+  it('currentAQI is null when current block is missing', async () => {
+    vi.setSystemTime(new Date('2026-05-09T18:00:00'))
+    const payload = makeAQIResponse({ date: '2026-05-09', pm25ByHour: Array(48).fill(10) })
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
+
+    const { currentAQI } = await fetchAQI(47.6, -122.3)
+    expect(currentAQI).toBeNull()
+  })
+
+  it('forecastAQI is null when no overnight hours are found', async () => {
+    vi.setSystemTime(new Date('2026-05-09T18:00:00'))
+    const payload = {
+      current: { pm2_5: 8 },
+      hourly: {
+        time:  ['2026-05-09T10:00', '2026-05-09T12:00'],
+        pm2_5: [5, 5],
+      },
+    }
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
+    const { forecastAQI } = await fetchAQI(47.6, -122.3)
+    expect(forecastAQI).toBeNull()
+  })
+
+  it('returns both null when fetch fails', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false })
+    const result = await fetchAQI(47.6, -122.3)
+    expect(result).toEqual({ currentAQI: null, forecastAQI: null })
   })
 })

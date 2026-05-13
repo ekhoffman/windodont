@@ -1,9 +1,15 @@
 import WindowIllustration from './WindowIllustration.jsx'
 import LocationInput from './LocationInput.jsx'
 
-export default function WindowDecision({ decision, overnightLow, locationName, reason, onEdit, onCancelEdit, isEditing, onLocation }) {
+function aqiLabel(aqi) {
+  if (aqi <= 50)  return { color: 'text-green-500' }
+  if (aqi <= 100) return { color: 'text-yellow-500' }
+  if (aqi <= 150) return { color: 'text-orange-500' }
+  return           { color: 'text-red-500' }
+}
+
+export default function WindowDecision({ decision, currentTemp, overnightLow, currentAQI, forecastAQI, locationName, reason, onEdit, onCancelEdit, isEditing, onLocation }) {
   const isYes = decision === 'yes'
-  const label = isYes ? 'Open your windows tonight' : 'Keep your windows closed tonight'
 
   return (
     <div className="flex flex-col items-center gap-4 w-full max-w-xs">
@@ -37,7 +43,28 @@ export default function WindowDecision({ decision, overnightLow, locationName, r
                 <PencilIcon />
               </button>
             </div>
-            <p className="text-slate-400 text-xs mt-0.5">{Math.round(overnightLow)}°F overnight</p>
+
+            <div className="mt-1.5 grid gap-x-2 gap-y-0.5 items-center"
+                 style={{ gridTemplateColumns: 'auto auto auto' }}>
+              {currentTemp != null && (
+                <>
+                  <span className="text-slate-400 text-xs text-right">Now |</span>
+                  <span className="flex items-center gap-0.5 text-slate-400 text-xs">
+                    <ThermometerIcon />{Math.round(currentTemp)}°F
+                  </span>
+                  {currentAQI != null
+                    ? <span className={`flex items-center gap-0.5 text-xs ${aqiLabel(currentAQI).color}`}><AirIcon />{currentAQI}</span>
+                    : <span />}
+                </>
+              )}
+              <span className="text-slate-400 text-xs text-right">Tonight |</span>
+              <span className="flex items-center gap-0.5 text-slate-400 text-xs">
+                <ThermometerIcon />{Math.round(overnightLow)}°F
+              </span>
+              {forecastAQI != null
+                ? <span className={`flex items-center gap-0.5 text-xs ${aqiLabel(forecastAQI).color}`}><AirIcon />{forecastAQI}</span>
+                : <span />}
+            </div>
           </>
         )}
       </div>
@@ -49,6 +76,22 @@ function PencilIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
       <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+    </svg>
+  )
+}
+
+function ThermometerIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+      <path fillRule="evenodd" clipRule="evenodd" d="M10 2a2 2 0 00-2 2v7.126A4 4 0 1010 18a4 4 0 002-7.374V4a2 2 0 00-2-2zm0 2v7.5a.5.5 0 00.277.447A2.5 2.5 0 1110 16.5v-5a.5.5 0 00-1 0v5a2.5 2.5 0 01-.277-4.553A.5.5 0 009 11.5V4a1 1 0 012 0z" />
+    </svg>
+  )
+}
+
+function AirIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+      <path fillRule="evenodd" clipRule="evenodd" d="M3 7a.75.75 0 01.75-.75h9a2.25 2.25 0 010 4.5H3.75a.75.75 0 010-1.5h9a.75.75 0 000-1.5H3.75A.75.75 0 013 7zM3 12a.75.75 0 01.75-.75h6a2.25 2.25 0 010 4.5H3.75a.75.75 0 010-1.5h6a.75.75 0 000-1.5H3.75A.75.75 0 013 12z" />
     </svg>
   )
 }
