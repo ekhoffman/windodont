@@ -13,14 +13,14 @@ export default function WindowDecision({ decision, currentTemp, overnightLow, cu
 
   return (
     <div className="flex flex-col items-center gap-4 w-full max-w-xs">
-      <div className="text-center">
+      <div className="text-center w-full">
         <h1 className="text-2xl font-semibold text-slate-700 tracking-tight">Windon't</h1>
         <p className="text-slate-400 text-sm mt-1">Windo or Windon't?</p>
       </div>
 
       <WindowIllustration state={decision} />
 
-      <div className="text-center flex flex-col items-center">
+      <div className="text-center flex flex-col items-center w-full">
         <p className={`text-lg font-semibold ${isYes ? 'text-sky-500' : 'text-slate-500'}`}>
           {isYes ? 'Windo!' : "Windon't."}
         </p>
@@ -34,6 +34,7 @@ export default function WindowDecision({ decision, currentTemp, overnightLow, cu
         ) : (
           <>
             <div className="flex items-center justify-center gap-1 mt-1">
+              <span aria-hidden="true" className="invisible"><PencilIcon /></span>
               <p className="text-slate-500 text-sm">{locationName}</p>
               <button
                 onClick={onEdit}

@@ -1,7 +1,7 @@
 // state: 'idle' | 'yes' | 'no'
 export default function WindowIllustration({ state = 'idle' }) {
   return (
-    <div aria-hidden="true" className="flex items-center justify-center">
+    <div aria-hidden="true" className="flex items-center justify-center w-full">
       {state === 'idle' && <IdleWindow />}
       {state === 'yes' && <OpenWindow />}
       {state === 'no' && <ClosedWindow />}
