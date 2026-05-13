@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { geocode } from '../lib/api.js'
 
-export default function LocationInput({ onLocation, compact = false, initialValue = '', onCancel }) {
+export default function LocationInput({ onLocation, initialValue = '', onCancel }) {
   const [query, setQuery] = useState(initialValue)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -22,67 +22,32 @@ export default function LocationInput({ onLocation, compact = false, initialValu
     }
   }
 
-  if (compact) {
-    return (
-      <div className="flex flex-col items-center gap-2 w-full max-w-xs">
-        <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
-          <label htmlFor="location-edit" className="sr-only">City or zip code</label>
-          <input
-            id="location-edit"
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="City or zip code"
-            disabled={loading}
-            autoFocus
-            onKeyDown={(e) => e.key === 'Escape' && onCancel?.()}
-            className="flex-1 bg-transparent text-slate-500 text-sm placeholder-slate-300 border-b border-slate-200 focus:outline-none focus:border-slate-400 py-1 disabled:opacity-50"
-          />
-          <button
-            type="submit"
-            disabled={loading || !query.trim()}
-            aria-label="Update location"
-            className="text-slate-300 hover:text-slate-500 disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
-          >
-            {loading ? <SpinnerIcon /> : <ArrowIcon />}
-          </button>
-        </form>
-        {error && <p role="alert" className="text-red-400 text-xs text-center">{error}</p>}
-      </div>
-    )
-  }
-
   return (
-    <div className="flex flex-col items-center gap-6 w-full max-w-xs">
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold text-slate-700 tracking-tight">Windon't</h1>
-        <p className="text-slate-400 text-sm mt-1">Windo or Windon't?</p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="w-full flex flex-col gap-3">
-        <label htmlFor="location-search" className="sr-only">City or zip code</label>
+    <div className="flex flex-col items-center gap-2 w-full">
+      <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
+        <label htmlFor="location-input" className="sr-only">City or zip code</label>
         <input
-          id="location-search"
+          id="location-input"
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Enter city or zip code"
+          placeholder="City or zip code"
           disabled={loading}
-          className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 placeholder-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-sky-300 disabled:opacity-50"
           autoFocus
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => e.key === 'Escape' && onCancel?.()}
+          className="flex-1 bg-transparent text-slate-500 text-sm placeholder-slate-300 border-b border-slate-200 focus:outline-none focus:border-slate-400 py-1 disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={loading || !query.trim()}
-          className="w-full py-3 rounded-xl bg-sky-400 text-white font-medium text-base hover:bg-sky-500 active:bg-sky-600 disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+          aria-label="Update location"
+          className="text-sky-400 hover:text-sky-500 disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
         >
-          {loading ? 'Looking up…' : 'Check my windows'}
+          {loading ? <SpinnerIcon /> : <ArrowIcon />}
         </button>
       </form>
-
-      {error && (
-        <p role="alert" className="text-red-400 text-sm text-center">{error}</p>
-      )}
+      {error && <p role="alert" className="text-red-400 text-xs text-center">{error}</p>}
     </div>
   )
 }

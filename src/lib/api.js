@@ -1,3 +1,18 @@
+const US_STATE_ABBR = {
+  'Alabama':'AL','Alaska':'AK','Arizona':'AZ','Arkansas':'AR','California':'CA',
+  'Colorado':'CO','Connecticut':'CT','Delaware':'DE','Florida':'FL','Georgia':'GA',
+  'Hawaii':'HI','Idaho':'ID','Illinois':'IL','Indiana':'IN','Iowa':'IA',
+  'Kansas':'KS','Kentucky':'KY','Louisiana':'LA','Maine':'ME','Maryland':'MD',
+  'Massachusetts':'MA','Michigan':'MI','Minnesota':'MN','Mississippi':'MS','Missouri':'MO',
+  'Montana':'MT','Nebraska':'NE','Nevada':'NV','New Hampshire':'NH','New Jersey':'NJ',
+  'New Mexico':'NM','New York':'NY','North Carolina':'NC','North Dakota':'ND','Ohio':'OH',
+  'Oklahoma':'OK','Oregon':'OR','Pennsylvania':'PA','Rhode Island':'RI','South Carolina':'SC',
+  'South Dakota':'SD','Tennessee':'TN','Texas':'TX','Utah':'UT','Vermont':'VT',
+  'Virginia':'VA','Washington':'WA','West Virginia':'WV','Wisconsin':'WI','Wyoming':'WY',
+  'District of Columbia':'DC','Puerto Rico':'PR','Guam':'GU','U.S. Virgin Islands':'VI',
+  'American Samoa':'AS','Northern Mariana Islands':'MP',
+}
+
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search'
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const AQI_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
@@ -63,8 +78,10 @@ export async function geocode(query) {
   if (!res.ok) throw new Error('Geocoding request failed')
   const data = await res.json()
   if (!data.results?.length) throw new Error(`No location found for "${query}"`)
-  const { name, latitude, longitude } = data.results[0]
-  return { name, latitude, longitude }
+  const { name, latitude, longitude, admin1, country_code } = data.results[0]
+  const suffix = (country_code === 'US' && admin1 ? US_STATE_ABBR[admin1] : null) ?? country_code ?? null
+  const displayName = suffix ? `${name}, ${suffix}` : name
+  return { name: displayName, latitude, longitude }
 }
 
 // Returns { currentTemp, overnightLow, daytimeHigh } for the current day / coming overnight window.

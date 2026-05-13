@@ -31,7 +31,7 @@ export default function WindowDecision({ decision, currentTemp, overnightLow, cu
       <WindowIllustration state={decision} />
 
       <div className="text-center flex flex-col items-center w-full">
-        <div className="flex items-center justify-center gap-1">
+        <div className="flex items-center justify-center gap-2">
           <p className={`text-lg font-semibold ${isYes ? 'text-sky-500' : 'text-slate-500'}`}>
             {isYes ? 'Windo!' : "Windon't."}
           </p>
@@ -39,7 +39,7 @@ export default function WindowDecision({ decision, currentTemp, overnightLow, cu
             <button
               onClick={() => setShowDetail(v => !v)}
               aria-label="Why?"
-              className="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full border-2 border-slate-400 text-slate-400 hover:border-slate-500 hover:text-slate-500 text-[10px] font-bold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              className="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full border-2 border-sky-400 text-sky-400 hover:border-sky-500 hover:text-sky-500 text-[10px] font-bold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
             >
               ?
             </button>
@@ -60,13 +60,13 @@ export default function WindowDecision({ decision, currentTemp, overnightLow, cu
           })()}
         </div>
         {isEditing ? (
-          <div className="mt-2 w-full">
+          <div className="mt-2 w-full px-6">
             <LocationInput onLocation={onLocation} compact initialValue={locationName} onCancel={onCancelEdit} />
           </div>
         ) : (
           <>
             <div className="flex items-center justify-center gap-1 mt-3">
-              <span aria-hidden="true" className="invisible"><PencilIcon /></span>
+              <LocationPinIcon />
               <p className="text-slate-500 text-sm">{locationName}</p>
               <button
                 onClick={onEdit}
@@ -102,6 +102,14 @@ export default function WindowDecision({ decision, currentTemp, overnightLow, cu
         )}
       </div>
     </div>
+  )
+}
+
+function LocationPinIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg" className="text-slate-400">
+      <path fillRule="evenodd" clipRule="evenodd" d="M10 2a6 6 0 00-6 6c0 4.418 6 10 6 10s6-5.582 6-10a6 6 0 00-6-6zm0 8a2 2 0 110-4 2 2 0 010 4z" />
+    </svg>
   )
 }
 

@@ -1,10 +1,15 @@
 // state: 'idle' | 'yes' | 'no'
 export default function WindowIllustration({ state = 'idle' }) {
   return (
-    <div aria-hidden="true" className="flex items-center justify-center w-full">
-      {state === 'idle' && <IdleWindow />}
-      {state === 'yes' && <OpenWindow />}
-      {state === 'no' && <ClosedWindow />}
+    <div aria-hidden="true" className="relative flex-shrink-0" style={{ width: 200, height: 220 }}>
+      {[['idle', IdleWindow], ['yes', OpenWindow], ['no', ClosedWindow]].map(([s, Cmp]) => (
+        <div
+          key={s}
+          className={`absolute inset-0 flex items-center justify-center transition-opacity duration-500 ${state === s ? 'opacity-100' : 'opacity-0'}`}
+        >
+          <Cmp />
+        </div>
+      ))}
     </div>
   )
 }
