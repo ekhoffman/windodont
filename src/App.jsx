@@ -130,7 +130,11 @@ export default function App() {
 
         {/* Result — always reserves space; content fades in/out so justify-center never shifts */}
         <div className="w-full min-h-[4rem] flex flex-col items-center justify-center">
-        <div className={`transition-opacity duration-500 w-full text-center flex flex-col items-center ${decision && !isEditing ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+        <div
+          aria-live="polite"
+          aria-hidden={!(decision && !isEditing)}
+          className={`transition-opacity duration-500 w-full text-center flex flex-col items-center ${decision && !isEditing ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+        >
           <div className="flex items-center justify-center gap-2">
             <p className={`text-lg font-semibold ${isYes ? 'text-sky-500' : 'text-slate-500'}`}>
               {isYes ? 'Windo!' : "Windon't."}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fetchWeatherData, fetchAQI } from './api.js'
+import { fetchWeatherData, fetchAQI, geocode } from './api.js'
 
 // Build a synthetic Open-Meteo hourly response spanning two days.
 // times are local-format strings (no TZ suffix), as Open-Meteo returns them.
@@ -204,5 +204,48 @@ describe('fetchAQI', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false })
     const result = await fetchAQI(47.6, -122.3)
     expect(result).toEqual({ currentAQI: null, forecastAQI: null })
+  })
+})
+
+describe('geocode — display name formatting', () => {
+  function mockGeocode(fields) {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ results: [{ latitude: 30.3, longitude: -97.7, ...fields }] }),
+    })
+  }
+
+  it('appends US state abbreviation for known states', async () => {
+    mockGeocode({ name: 'Austin', admin1: 'Texas', country_code: 'US' })
+    const loc = await geocode('Austin')
+    expect(loc.name).toBe('Austin, TX')
+  })
+
+  it('falls back to country_code when US state name is unrecognized', async () => {
+    mockGeocode({ name: 'Somewhere', admin1: 'Unknownterritory', country_code: 'US' })
+    const loc = await geocode('Somewhere')
+    expect(loc.name).toBe('Somewhere, US')
+  })
+
+  it('uses country_code for international locations', async () => {
+    mockGeocode({ name: 'Paris', admin1: 'Île-de-France', country_code: 'FR' })
+    const loc = await geocode('Paris')
+    expect(loc.name).toBe('Paris, FR')
+  })
+
+  it('returns bare city name when neither admin1 nor country_code are present', async () => {
+    mockGeocode({ name: 'Nowhere' })
+    const loc = await geocode('Nowhere')
+    expect(loc.name).toBe('Nowhere')
+  })
+
+  it('throws when no results are returned', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ results: [] }) })
+    await expect(geocode('????')).rejects.toThrow('No location found')
+  })
+
+  it('throws when fetch fails', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false })
+    await expect(geocode('Austin')).rejects.toThrow('Geocoding request failed')
   })
 })
