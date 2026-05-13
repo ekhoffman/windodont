@@ -16,7 +16,12 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
     }
     const t = setTimeout(async () => {
       const results = await fetchSuggestions(trimmed)
-      setSuggestions(results)
+      const firstWord = trimmed.split(/[,\s]/)[0]
+      const filtered = /^[a-zA-Z]/.test(firstWord)
+        ? results.filter(s => s.rawName.toLowerCase().startsWith(firstWord.toLowerCase()))
+        : results
+      const unique = filtered.filter((s, i, arr) => arr.findIndex(x => x.name === s.name) === i)
+      setSuggestions(unique)
       setHighlightedIndex(-1)
     }, 300)
     return () => clearTimeout(t)
@@ -30,8 +35,9 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (highlightedIndex >= 0 && suggestions[highlightedIndex]) {
-      selectSuggestion(suggestions[highlightedIndex])
+    const highlighted = suggestions[highlightedIndex] ?? suggestions[0]
+    if (highlighted) {
+      selectSuggestion(highlighted)
       return
     }
     const trimmed = query.trim()
@@ -40,7 +46,22 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
     setError(null)
     setSuggestions([])
     try {
-      onLocation(await geocode(trimmed))
+      const [cityPart, ...rest] = trimmed.split(',')
+      const searchCity = cityPart.trim()
+      const typedState = rest.length ? rest.join(',').trim().toUpperCase() : null
+      const results = await fetchSuggestions(searchCity)
+      const firstWord = searchCity.split(/\s/)[0]
+      const filtered = /^[a-zA-Z]/.test(firstWord)
+        ? results.filter(s => s.rawName.toLowerCase().startsWith(firstWord.toLowerCase()))
+        : results
+      const unique = filtered.filter((s, i, arr) => arr.findIndex(x => x.name === s.name) === i)
+      const best = (typedState && unique.find(s => s.name.toUpperCase().endsWith(`, ${typedState}`)))
+        ?? unique[0]
+      if (best) {
+        selectSuggestion(best)
+      } else {
+        onLocation(await geocode(searchCity))
+      }
     } catch (err) {
       setError(err.message)
     } finally {
