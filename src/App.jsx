@@ -3,24 +3,43 @@ import LocationInput from './components/LocationInput.jsx'
 import WindowIllustration from './components/WindowIllustration.jsx'
 import SettingsPanel from './components/SettingsPanel.jsx'
 import { fetchWeatherData, fetchAQI } from './lib/api.js'
-import { decide } from './lib/decision.js'
+import { decide, MIN_TEMP, MAX_TEMP, AQI_CAP, AQI_CAP_SCORCHING, SCORCHING_DAY_THRESHOLD } from './lib/decision.js'
 
 const STORAGE_KEY = 'windont_location'
+
+const FAVICON = {
+  idle: `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+      <rect x="2" y="2" width="28" height="28" rx="3" stroke="#94a3b8" stroke-width="3" fill="#f8fafc"/>
+      <line x1="16" y1="2" x2="16" y2="30" stroke="#94a3b8" stroke-width="2"/>
+      <line x1="2" y1="16" x2="30" y2="16" stroke="#94a3b8" stroke-width="2"/>
+      <text x="16" y="21" text-anchor="middle" font-size="13" fill="#94a3b8" font-family="sans-serif" font-weight="bold">?</text>
+    </svg>`
+  )}`,
+  yes: `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+      <rect x="2" y="2" width="28" height="28" rx="3" fill="#e0f2fe" stroke="#38bdf8" stroke-width="3"/>
+      <rect x="1" y="4" width="11" height="24" rx="2" fill="#bae6fd" stroke="#38bdf8" stroke-width="2"/>
+      <rect x="20" y="4" width="11" height="24" rx="2" fill="#bae6fd" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="12" y1="14" x2="20" y2="14" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/>
+      <line x1="12" y1="18" x2="20" y2="18" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/>
+    </svg>`
+  )}`,
+  no: `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+      <rect x="2" y="2" width="28" height="28" rx="3" stroke="#ef4444" stroke-width="3" fill="#fef2f2"/>
+      <line x1="16" y1="2" x2="16" y2="30" stroke="#ef4444" stroke-width="2"/>
+      <line x1="2" y1="16" x2="30" y2="16" stroke="#ef4444" stroke-width="2"/>
+      <circle cx="16" cy="16" r="3" fill="#ef4444"/>
+    </svg>`
+  )}`,
+}
 
 function aqiLabel(aqi) {
   if (aqi <= 50)  return { color: 'text-green-500' }
   if (aqi <= 100) return { color: 'text-yellow-500' }
   if (aqi <= 150) return { color: 'text-orange-500' }
   return           { color: 'text-red-500' }
-}
-
-function yesDetailLines(forecastAQI) {
-  const tempLine = "The overnight temperature looks comfortable."
-  const airLine = forecastAQI == null
-    ? "Air quality data isn't available for your area."
-    : forecastAQI <= 50 ? "The air looks clean."
-    : "Air quality is moderate."
-  return { tempLine, airLine }
 }
 
 export default function App() {
@@ -43,6 +62,7 @@ export default function App() {
   const [error, setError] = useState(null)
   const [isEditing, setIsEditing] = useState(false)
   const [showDetail, setShowDetail] = useState(false)
+  const [showNumbers, setShowNumbers] = useState(false)
 
   useEffect(() => {
     if (!location) return
@@ -74,6 +94,17 @@ export default function App() {
     return () => { cancelled = true }
   }, [location])
 
+  useEffect(() => {
+    if (decision === 'yes') document.title = `Windo! — ${location.name}`
+    else if (decision === 'no') document.title = `Windon't. — ${location.name}`
+    else document.title = "Windo or Windon't?"
+  }, [location, decision])
+
+  useEffect(() => {
+    const state = decision === 'yes' ? 'yes' : decision === 'no' ? 'no' : 'idle'
+    document.getElementById('favicon').href = FAVICON[state]
+  }, [decision])
+
   function handleLocation(loc) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(loc))
     setLocation(loc)
@@ -81,6 +112,7 @@ export default function App() {
     setDecision(null)
     setReason(null)
     setShowDetail(false)
+    setShowNumbers(false)
     setCurrentTemp(null)
     setOvernightLow(null)
     setDaytimeHigh(null)
@@ -95,6 +127,7 @@ export default function App() {
     setDecision(null)
     setReason(null)
     setShowDetail(false)
+    setShowNumbers(false)
     setCurrentTemp(null)
     setOvernightLow(null)
     setDaytimeHigh(null)
@@ -103,6 +136,13 @@ export default function App() {
   }
 
   const isYes = decision === 'yes'
+
+  function handleToggleDetail() {
+    if (showDetail) { setShowDetail(false); setShowNumbers(false) }
+    else setShowDetail(true)
+  }
+
+  const triggerCls = 'underline text-sky-500 hover:text-sky-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded'
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4 py-8">
@@ -130,18 +170,23 @@ export default function App() {
 
         {/* Result — always reserves space; content fades in/out so justify-center never shifts */}
         <div className="w-full min-h-[4rem] flex flex-col items-center justify-center">
+        {!location && (
+          <p className="text-slate-400 text-sm text-center">
+            Enter your location below to check tonight's forecast.
+          </p>
+        )}
         <div
           aria-live="polite"
           aria-hidden={!(decision && !isEditing)}
           className={`transition-opacity duration-500 w-full text-center flex flex-col items-center ${decision && !isEditing ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
         >
           <div className="flex items-center justify-center gap-2">
-            <p className={`text-lg font-semibold ${isYes ? 'text-sky-500' : 'text-slate-500'}`}>
+            <p className={`text-2xl font-semibold ${isYes ? 'text-sky-500' : 'text-red-500'}`}>
               {isYes ? 'Windo!' : "Windon't."}
             </p>
             {isYes && (
               <button
-                onClick={() => setShowDetail(v => !v)}
+                onClick={handleToggleDetail}
                 aria-label="Why?"
                 className="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full border-2 border-sky-400 text-sky-400 hover:border-sky-500 hover:text-sky-500 text-[10px] font-bold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
@@ -150,103 +195,123 @@ export default function App() {
             )}
           </div>
           {reason && (
-            <p className="text-slate-400 text-sm mt-0.5">{reason}</p>
+            <p className="text-slate-600 text-sm mt-0.5">{reason}</p>
           )}
-          <div className={`overflow-hidden transition-all duration-300 w-full ${showDetail ? 'max-h-24' : 'max-h-0'}`}>
-            {(() => {
-              const { tempLine, airLine } = yesDetailLines(forecastAQI)
-              return (
-                <div className="text-xs text-center mt-2 px-2 flex flex-col gap-0.5">
-                  <p className="text-slate-400">{tempLine}</p>
-                  {airLine && <p className="text-slate-400">{airLine}</p>}
-                </div>
-              )
-            })()}
+          {isYes && (
+          <div className={`relative w-full h-20 mt-2 px-2 border rounded-lg transition-colors duration-300 ${showDetail ? 'border-slate-200' : 'border-transparent'}`}>
+
+              {/* Prose layer */}
+              <div className={`absolute inset-0 flex flex-col items-center justify-center gap-0.5 transition-all duration-300 ${!showDetail || showNumbers ? 'opacity-0 translate-y-1 pointer-events-none' : 'opacity-100 translate-y-0'}`}>
+                <p className="text-sm text-slate-600 text-center">
+                  The overnight temperature looks{' '}
+                  <button onClick={() => setShowNumbers(true)} className={triggerCls}>comfortable</button>.
+                </p>
+                <p className="text-sm text-slate-600 text-center">
+                  {forecastAQI == null
+                    ? "Air quality data isn't available for your area."
+                    : forecastAQI <= 50
+                      ? <>The air looks <button onClick={() => setShowNumbers(true)} className={triggerCls}>clean</button>.</>
+                      : <>Air quality is <button onClick={() => setShowNumbers(true)} className={triggerCls}>moderate</button>.</>
+                  }
+                </p>
+              </div>
+
+              {/* Numbers layer */}
+              {(() => {
+                const scorching = daytimeHigh != null && daytimeHigh > SCORCHING_DAY_THRESHOLD
+                const cap = scorching ? AQI_CAP_SCORCHING : AQI_CAP
+                return (
+                  <div className={`absolute inset-0 flex flex-col items-center justify-center gap-0.5 transition-all duration-300 ${showDetail && showNumbers ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}>
+                    <p className="text-xs text-slate-400 text-center">
+                      Tonight's expected low: {Math.round(overnightLow)}°F — {MIN_TEMP}–{MAX_TEMP}°F range
+                    </p>
+                    {forecastAQI != null && (
+                      <p className="text-xs text-slate-400 text-center">Forecast AQI: {forecastAQI} — we suggest below {cap}</p>
+                    )}
+                    <button onClick={() => setShowNumbers(false)} className="text-xs text-sky-400 hover:text-sky-500 mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded">
+                      ← back
+                    </button>
+                  </div>
+                )
+              })()}
+
           </div>
-        </div>
-        </div>
-
-        {/* Bottom section — fixed min-height so justify-center never shifts the illustration */}
-        <div className="w-full min-h-20 flex flex-col items-center">
-
-          {/* No location yet: compact input form */}
-          {!location && (
-            <div className="w-full px-6">
-              <LocationInput onLocation={handleLocation} />
-            </div>
           )}
+        </div>
+        </div>
 
-          {/* Has location, editing: compact input with current value */}
-          {location && isEditing && (
+        {/* Bottom section — fixed height, crossfades between edit and display so y-position never shifts */}
+        <div className="w-full relative h-24 overflow-hidden">
+
+          {/* Edit/input layer */}
+          <div className={`absolute inset-0 flex flex-col items-center justify-start pt-1 transition-opacity duration-300 ${!location || isEditing ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
             <div className="w-full px-6">
               <LocationInput
                 onLocation={handleLocation}
-                initialValue={location.rawName ?? location.name}
-                onCancel={() => setIsEditing(false)}
+                initialValue={location && isEditing ? (location.rawName ?? location.name) : ''}
+                onCancel={isEditing ? () => setIsEditing(false) : undefined}
               />
             </div>
-          )}
+          </div>
 
-          {/* Has location, not editing: location row + status */}
-          {location && !isEditing && (
-            <>
-              <div className="flex items-center justify-center gap-1 mt-1">
-                <LocationPinIcon />
-                <p className="text-slate-500 text-sm">{location.name}</p>
+          {/* Display layer */}
+          <div className={`absolute inset-0 flex flex-col items-center justify-start transition-opacity duration-300 ${location && !isEditing ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+            <div className="flex items-center justify-center gap-1 mt-1">
+              <LocationPinIcon />
+              <p className="text-slate-700 text-base">{location?.name}</p>
+              <button
+                onClick={() => { setIsEditing(true); setShowDetail(false); setShowNumbers(false) }}
+                aria-label="Change location"
+                className="text-slate-300 hover:text-slate-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+              >
+                <PencilIcon />
+              </button>
+            </div>
+
+            {loading && (
+              <p className="text-slate-600 text-sm animate-pulse mt-1" aria-live="polite" aria-busy="true">
+                Checking tonight's forecast…
+              </p>
+            )}
+
+            {error && (
+              <div className="flex flex-col items-center gap-1 mt-1 text-center">
+                <p role="alert" className="text-red-400 text-sm">{error}</p>
                 <button
-                  onClick={() => { setIsEditing(true); setShowDetail(false) }}
-                  aria-label="Change location"
-                  className="text-slate-300 hover:text-slate-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+                  onClick={handleClearLocation}
+                  className="text-sm text-sky-400 hover:text-sky-500 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                 >
-                  <PencilIcon />
+                  Try a different location
                 </button>
               </div>
+            )}
 
-              {loading && (
-                <p className="text-slate-400 text-sm animate-pulse mt-1" aria-live="polite" aria-busy="true">
-                  Checking tonight's forecast…
-                </p>
-              )}
-
-              {error && (
-                <div className="flex flex-col items-center gap-1 mt-1 text-center">
-                  <p role="alert" className="text-red-400 text-sm">{error}</p>
-                  <button
-                    onClick={handleClearLocation}
-                    className="text-sm text-sky-400 hover:text-sky-500 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
-                  >
-                    Try a different location
-                  </button>
-                </div>
-              )}
-
-              {!loading && !error && decision && overnightLow != null && (
-                <div
-                  className="mt-1.5 grid gap-x-2 gap-y-0.5 items-center"
-                  style={{ gridTemplateColumns: 'auto auto auto' }}
-                >
-                  {currentTemp != null && (
-                    <>
-                      <span className="text-slate-400 text-xs text-right">Now |</span>
-                      <span className="flex items-center gap-0.5 text-slate-400 text-xs">
-                        <ThermometerIcon />{Math.round(currentTemp)}°F
-                      </span>
-                      {currentAQI != null
-                        ? <span className={`flex items-center gap-0.5 text-xs ${aqiLabel(currentAQI).color}`}><AirIcon />{currentAQI}</span>
-                        : <span />}
-                    </>
-                  )}
-                  <span className="text-slate-400 text-xs text-right">Tonight |</span>
-                  <span className="flex items-center gap-0.5 text-slate-400 text-xs">
-                    <ThermometerIcon />{Math.round(overnightLow)}°F
-                  </span>
-                  {forecastAQI != null
-                    ? <span className={`flex items-center gap-0.5 text-xs ${aqiLabel(forecastAQI).color}`}><AirIcon />{forecastAQI}</span>
-                    : <span />}
-                </div>
-              )}
-            </>
-          )}
+            {!loading && !error && decision && overnightLow != null && (
+              <div
+                className="mt-1.5 grid gap-x-2 gap-y-0.5 items-center"
+                style={{ gridTemplateColumns: 'auto auto auto' }}
+              >
+                {currentTemp != null && (
+                  <>
+                    <span className="text-slate-600 text-sm text-right">Now |</span>
+                    <span className="flex items-center gap-0.5 text-slate-600 text-sm">
+                      <ThermometerIcon />{Math.round(currentTemp)}°F
+                    </span>
+                    {currentAQI != null
+                      ? <span className={`flex items-center gap-0.5 text-sm ${aqiLabel(currentAQI).color}`}><AirIcon />{currentAQI}</span>
+                      : <span />}
+                  </>
+                )}
+                <span className="text-slate-600 text-sm text-right">Tonight |</span>
+                <span className="flex items-center gap-0.5 text-slate-600 text-sm">
+                  <ThermometerIcon />{Math.round(overnightLow)}°F
+                </span>
+                {forecastAQI != null
+                  ? <span className={`flex items-center gap-0.5 text-sm ${aqiLabel(forecastAQI).color}`}><AirIcon />{forecastAQI}</span>
+                  : <span />}
+              </div>
+            )}
+          </div>
 
         </div>
       </div>
@@ -256,7 +321,7 @@ export default function App() {
 
 function LocationPinIcon() {
   return (
-    <svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg" className="text-slate-400">
+    <svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg" className="text-slate-600">
       <path fillRule="evenodd" clipRule="evenodd" d="M10 2a6 6 0 00-6 6c0 4.418 6 10 6 10s6-5.582 6-10a6 6 0 00-6-6zm0 8a2 2 0 110-4 2 2 0 010 4z" />
     </svg>
   )

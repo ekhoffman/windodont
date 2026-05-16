@@ -49,12 +49,12 @@ function ClosedWindow() {
   return (
     <svg viewBox="0 0 200 220" width="200" height="220" fill="none" xmlns="http://www.w3.org/2000/svg">
       {/* Frame */}
-      <rect x="20" y="20" width="160" height="180" rx="6" stroke="#64748b" strokeWidth="8" fill="#f1f5f9" />
+      <rect x="20" y="20" width="160" height="180" rx="6" stroke="#ef4444" strokeWidth="8" fill="#fef2f2" />
       {/* Cross divider */}
-      <line x1="100" y1="20" x2="100" y2="200" stroke="#64748b" strokeWidth="4" />
-      <line x1="20" y1="110" x2="180" y2="110" stroke="#64748b" strokeWidth="4" />
+      <line x1="100" y1="20" x2="100" y2="200" stroke="#ef4444" strokeWidth="4" />
+      <line x1="20" y1="110" x2="180" y2="110" stroke="#ef4444" strokeWidth="4" />
       {/* Lock / latch in the center */}
-      <circle cx="100" cy="110" r="8" fill="#64748b" />
+      <circle cx="100" cy="110" r="8" fill="#ef4444" />
     </svg>
   )
 }

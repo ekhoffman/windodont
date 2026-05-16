@@ -59,7 +59,7 @@ export default function SettingsPanel() {
               </button>
             </div>
 
-            <p className="text-slate-400 text-sm">More settings coming soon.</p>
+            <p className="text-slate-600 text-sm">More settings coming soon.</p>
           </div>
         </div>
       )}

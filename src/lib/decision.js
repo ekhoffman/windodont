@@ -1,10 +1,10 @@
-const MIN_TEMP = 50
-const MAX_TEMP = 75
+export const MIN_TEMP = 50
+export const MAX_TEMP = 75
 const HOT_DAY_THRESHOLD = 80
-const SCORCHING_DAY_THRESHOLD = 95
+export const SCORCHING_DAY_THRESHOLD = 95
 const COOLING_GAP_MIN = 10
-const AQI_CAP = 100
-const AQI_CAP_SCORCHING = 125  // raised cap when fresh air is most needed
+export const AQI_CAP = 100
+export const AQI_CAP_SCORCHING = 125  // raised cap when fresh air is most needed
 
 export function decide(overnightLow, daytimeHigh, aqi = null) {
   const hotDay = daytimeHigh != null && daytimeHigh > HOT_DAY_THRESHOLD
