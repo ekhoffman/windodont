@@ -374,7 +374,7 @@ export default function App() {
             rel="noopener noreferrer"
             className="border border-slate-200 rounded-full px-2 py-0.5 hover:border-sky-300 hover:text-sky-500 transition-colors"
           >
-            Open-Meteo <span aria-hidden="true">☄️</span>
+            Open-Meteo{' '}<span aria-hidden="true">☄️</span>
           </a>
         </div>
 
