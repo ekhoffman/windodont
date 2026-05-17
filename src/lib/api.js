@@ -78,12 +78,15 @@ function formatResult(r) {
 }
 
 export async function fetchSuggestions(query, count = 5) {
-  const url = `${GEOCODING_URL}?name=${encodeURIComponent(query)}&count=${count}&language=en&format=json`
+  const url = `${GEOCODING_URL}?name=${encodeURIComponent(query)}&count=20&language=en&format=json`
   const res = await fetch(url)
   if (!res.ok) return []
   const data = await res.json()
   if (!data.results?.length) return []
-  return data.results.map(formatResult)
+  return data.results
+    .filter(r => r.country_code === 'US')
+    .slice(0, count)
+    .map(formatResult)
 }
 
 export async function geocode(query) {

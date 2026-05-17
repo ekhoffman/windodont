@@ -1,8 +1,8 @@
 export const MIN_TEMP = 50
 export const MAX_TEMP = 75
-const HOT_DAY_THRESHOLD = 80
+export const HOT_DAY_THRESHOLD = 80
 export const SCORCHING_DAY_THRESHOLD = 95
-const COOLING_GAP_MIN = 10
+export const COOLING_GAP_MIN = 10
 export const AQI_CAP = 100
 export const AQI_CAP_SCORCHING = 125  // raised cap when fresh air is most needed
 
@@ -15,17 +15,18 @@ export function decide(overnightLow, daytimeHigh, aqi = null) {
     const reason = scorchingDay
       ? "Even with today's heat, the air quality is too bad."
       : "The air quality is too bad tonight."
-    return { result: 'no', reason }
+    const reasonKey = scorchingDay ? 'aqi_scorching' : 'aqi'
+    return { result: 'no', reason, reasonKey }
   }
 
   if (overnightLow > MAX_TEMP)
-    return { result: 'no', reason: "It's going to be too warm tonight." }
+    return { result: 'no', reason: "It's going to be too warm tonight.", reasonKey: 'too_warm' }
 
   if (daytimeHigh != null && daytimeHigh > MAX_TEMP && (daytimeHigh - overnightLow) < COOLING_GAP_MIN)
-    return { result: 'no', reason: "It won't cool down enough from today's heat." }
+    return { result: 'no', reason: "It won't cool down enough from today's heat.", reasonKey: 'no_cooling' }
 
   if (!hotDay && overnightLow < MIN_TEMP)
-    return { result: 'no', reason: "It's going to be too cold tonight." }
+    return { result: 'no', reason: "It's going to be too cold tonight.", reasonKey: 'too_cold' }
 
-  return { result: 'yes', reason: null }
+  return { result: 'yes', reason: null, reasonKey: null }
 }
