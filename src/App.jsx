@@ -152,7 +152,7 @@ export default function App() {
   const triggerCls = 'text-sky-500 hover:text-sky-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded'
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center px-4 py-8">
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center px-4 pt-8 pb-4">
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} triggerRef={settingsTriggerRef} />
 
       {import.meta.env.DEV && location && (
@@ -366,6 +366,20 @@ export default function App() {
           </div>
 
         </div>
+
+        <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-2">
+          <span>Powered by</span>
+          <a
+            href="https://open-meteo.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="border border-slate-200 rounded-full px-2 py-0.5 hover:border-sky-300 hover:text-sky-500 transition-colors"
+          >
+            Open-Meteo
+          </a>
+          <span aria-hidden="true">☄️</span>
+        </div>
+
       </div>
     </div>
   )

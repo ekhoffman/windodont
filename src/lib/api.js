@@ -152,5 +152,7 @@ export async function fetchWeatherData(latitude, longitude) {
   }
 
   if (!overnightTemps.length) throw new Error('No overnight forecast data found')
-  return { currentTemp, overnightLow: Math.min(...overnightTemps), daytimeHigh }
+  const bottom4 = [...overnightTemps].sort((a, b) => a - b).slice(0, 4)
+  const overnightLow = bottom4.reduce((sum, v) => sum + v, 0) / bottom4.length
+  return { currentTemp, overnightLow, daytimeHigh }
 }
