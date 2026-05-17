@@ -63,7 +63,7 @@ export default function App() {
   const [error, setError] = useState(null)
   const [isEditing, setIsEditing] = useState(false)
   const [showDetail, setShowDetail] = useState(false)
-  const [showNumbers, setShowNumbers] = useState(false)
+  const [showNumbers, setShowNumbers] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsTriggerRef = useRef(null)
 
@@ -118,7 +118,7 @@ export default function App() {
     setReason(null)
     setReasonKey(null)
     setShowDetail(false)
-    setShowNumbers(false)
+    setShowNumbers(null)
     setCurrentTemp(null)
     setOvernightLow(null)
     setDaytimeHigh(null)
@@ -134,7 +134,7 @@ export default function App() {
     setReason(null)
     setReasonKey(null)
     setShowDetail(false)
-    setShowNumbers(false)
+    setShowNumbers(null)
     setCurrentTemp(null)
     setOvernightLow(null)
     setDaytimeHigh(null)
@@ -145,7 +145,7 @@ export default function App() {
   const isYes = decision === 'yes'
 
   function handleToggleDetail() {
-    if (showDetail) { setShowDetail(false); setShowNumbers(false) }
+    if (showDetail) { setShowDetail(false); setShowNumbers(null) }
     else setShowDetail(true)
   }
 
@@ -202,39 +202,39 @@ export default function App() {
             )}
           </div>
           {showDetail && (
-          <div className="relative w-full h-24 mt-2 px-2 border border-slate-200 rounded-lg">
+          <div role="region" aria-label="Why?" className="relative w-full h-24 mt-2 px-2 border border-slate-200 rounded-lg">
 
               {/* Prose layer */}
-              <div className={`absolute inset-0 flex flex-col items-center justify-center gap-2 transition-all duration-300 ${!showDetail || showNumbers ? 'opacity-0 translate-y-1 pointer-events-none' : 'opacity-100 translate-y-0'}`}>
+              <div className={`absolute inset-0 flex flex-col items-center justify-center gap-2 transition-all duration-300 ${!showDetail || showNumbers != null ? 'opacity-0 translate-y-1 pointer-events-none' : 'opacity-100 translate-y-0'}`}>
                 {isYes ? (
                   <>
                     <p className="text-sm text-slate-600 text-center">
                       {overnightLow != null && overnightLow < MIN_TEMP && daytimeHigh != null && daytimeHigh > HOT_DAY_THRESHOLD
                         ? <>The overnight temperature is a{' '}
-                            <button onClick={() => setShowNumbers(true)} className={triggerCls}>little cold</button>
+                            <button onClick={() => setShowNumbers('temp')} aria-label="Show temperature details" className={triggerCls}>little cold</button>
                             , but today was{' '}
-                            <button onClick={() => setShowNumbers(true)} className={triggerCls}>warm</button>
+                            <button onClick={() => setShowNumbers('temp')} aria-label="Show temperature details" className={triggerCls}>warm</button>
                             {' '}so the fresh air will feel great.</>
                         : <>The overnight temperature looks{' '}
-                            <button onClick={() => setShowNumbers(true)} className={triggerCls}>comfortable</button>.</>
+                            <button onClick={() => setShowNumbers('temp')} aria-label="Show temperature details" className={triggerCls}>comfortable</button>.</>
                       }
                     </p>
                     <p className="text-sm text-slate-600 text-center">
                       {forecastAQI == null
                         ? "Air quality data is not currently available for your location."
                         : forecastAQI <= 50
-                          ? <>The air looks <button onClick={() => setShowNumbers(true)} className={triggerCls}>clean</button>.</>
-                          : <>Air quality is <button onClick={() => setShowNumbers(true)} className={triggerCls}>fine</button>.</>
+                          ? <>The air looks <button onClick={() => setShowNumbers('aqi')} aria-label="Show air quality details" className={triggerCls}>clean</button>.</>
+                          : <>Air quality is <button onClick={() => setShowNumbers('aqi')} aria-label="Show air quality details" className={triggerCls}>fine</button>.</>
                       }
                     </p>
                   </>
                 ) : (
                   <p className="text-sm text-slate-600 text-center px-2">
-                    {reasonKey === 'too_cold' && <>It's going to be <button onClick={() => setShowNumbers(true)} className={triggerCls}>too cold</button> tonight.</>}
-                    {reasonKey === 'too_warm' && <>It's going to be <button onClick={() => setShowNumbers(true)} className={triggerCls}>too warm</button> tonight.</>}
-                    {reasonKey === 'no_cooling' && <>It won't <button onClick={() => setShowNumbers(true)} className={triggerCls}>cool down enough</button> from today's heat.</>}
-                    {reasonKey === 'aqi' && <>The air quality is <button onClick={() => setShowNumbers(true)} className={triggerCls}>too bad</button> tonight.</>}
-                    {reasonKey === 'aqi_scorching' && <>Even with today's heat, the air quality is <button onClick={() => setShowNumbers(true)} className={triggerCls}>too bad</button>.</>}
+                    {reasonKey === 'too_cold' && <>It's going to be <button onClick={() => setShowNumbers('reason')} aria-label="Show details" className={triggerCls}>too cold</button> tonight.</>}
+                    {reasonKey === 'too_warm' && <>It's going to be <button onClick={() => setShowNumbers('reason')} aria-label="Show details" className={triggerCls}>too warm</button> tonight.</>}
+                    {reasonKey === 'no_cooling' && <>It won't <button onClick={() => setShowNumbers('reason')} aria-label="Show details" className={triggerCls}>cool down enough</button> from today's heat.</>}
+                    {reasonKey === 'aqi' && <>The air quality is <button onClick={() => setShowNumbers('reason')} aria-label="Show details" className={triggerCls}>too bad</button> tonight.</>}
+                    {reasonKey === 'aqi_scorching' && <>Even with today's heat, the air quality is <button onClick={() => setShowNumbers('reason')} aria-label="Show details" className={triggerCls}>too bad</button>.</>}
                   </p>
                 )}
               </div>
@@ -246,43 +246,42 @@ export default function App() {
 
                 let numbersContent = null
                 if (isYes) {
-                  const isHotDayException = overnightLow != null && overnightLow < MIN_TEMP
-                    && daytimeHigh != null && daytimeHigh > HOT_DAY_THRESHOLD
-                  const tempPosition = overnightLow != null
-                    ? (overnightLow - MIN_TEMP) / (MAX_TEMP - MIN_TEMP)
-                    : 0.5
-                  const tempDesc = isHotDayException
-                    ? `The overnight low dips just below the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F), but after a warm day the fresh air will feel great.`
-                    : tempPosition < 0.33
-                      ? `The overnight low is on the cooler side of the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
-                      : tempPosition > 0.67
-                        ? `The overnight low is on the warmer side of the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
-                        : `The overnight low is well within the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
-                  const aqiDesc = forecastAQI == null ? null
-                    : forecastAQI <= 50
-                      ? 'Overnight peak AQI looks excellent.'
-                      : `Overnight peak AQI is acceptable, within our limit of ${cap}.`
-                  numbersContent = (
-                    <>
-                      <p className="text-xs text-slate-400 text-center px-1">{tempDesc}</p>
-                      {aqiDesc && <p className="text-xs text-slate-400 text-center px-1">{aqiDesc}</p>}
-                    </>
-                  )
+                  if (showNumbers === 'temp') {
+                    const isHotDayException = overnightLow != null && overnightLow < MIN_TEMP
+                      && daytimeHigh != null && daytimeHigh > HOT_DAY_THRESHOLD
+                    const tempPosition = overnightLow != null
+                      ? (overnightLow - MIN_TEMP) / (MAX_TEMP - MIN_TEMP)
+                      : 0.5
+                    const tempDesc = isHotDayException
+                      ? `The overnight low dips just below the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F), but after a warm day the fresh air will feel great.`
+                      : tempPosition < 0.33
+                        ? `The overnight low is on the cooler side of the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
+                        : tempPosition > 0.67
+                          ? `The overnight low is on the warmer side of the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
+                          : `The overnight low is well within the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
+                    numbersContent = <p className="text-sm text-slate-400 text-center px-2">{tempDesc}</p>
+                  } else if (showNumbers === 'aqi') {
+                    const aqiDesc = forecastAQI == null ? null
+                      : forecastAQI <= 50
+                        ? 'Overnight peak AQI looks excellent.'
+                        : `Overnight peak AQI is acceptable, within our limit of ${cap}.`
+                    numbersContent = aqiDesc && <p className="text-sm text-slate-400 text-center px-2">{aqiDesc}</p>
+                  }
                 } else {
                   const noDesc =
-                    reasonKey === 'too_cold'     ? `The overnight low falls below the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
-                    : reasonKey === 'too_warm'   ? `The overnight low stays above the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
-                    : reasonKey === 'no_cooling' ? `There isn't enough cooling between today's high and tonight's low. We look for at least ${COOLING_GAP_MIN}°F.`
-                    : reasonKey === 'aqi'        ? `Overnight peak AQI is above our recommended limit of ${AQI_CAP}.`
+                    reasonKey === 'too_cold'        ? `The overnight low falls below the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
+                    : reasonKey === 'too_warm'      ? `The overnight low stays above the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
+                    : reasonKey === 'no_cooling'    ? `There isn't enough cooling between today's high and tonight's low. We look for at least ${COOLING_GAP_MIN}°F.`
+                    : reasonKey === 'aqi'           ? `Overnight peak AQI is above our recommended limit of ${AQI_CAP}.`
                     : reasonKey === 'aqi_scorching' ? `Overnight peak AQI exceeds our limit of ${AQI_CAP_SCORCHING}, even accounting for the heat.`
                     : null
-                  numbersContent = noDesc && <p className="text-xs text-slate-400 text-center px-1">{noDesc}</p>
+                  numbersContent = noDesc && <p className="text-sm text-slate-400 text-center px-2">{noDesc}</p>
                 }
 
                 return (
-                  <div className={`absolute inset-0 flex flex-col items-center justify-center gap-0.5 transition-all duration-300 ${showDetail && showNumbers ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}>
+                  <div className={`absolute inset-0 flex flex-col items-center justify-center gap-0.5 transition-all duration-300 ${showDetail && showNumbers != null ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}>
                     {numbersContent}
-                    <button onClick={() => setShowNumbers(false)} className="text-xs text-sky-400 hover:text-sky-500 mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded">
+                    <button onClick={() => setShowNumbers(null)} aria-label="Back" className="text-xs text-sky-400 hover:text-sky-500 mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded">
                       ← back
                     </button>
                   </div>
@@ -315,7 +314,7 @@ export default function App() {
               <LocationPinIcon />
               <p className="text-slate-700 text-base">{location?.name}</p>
               <button
-                onClick={() => { setIsEditing(true); setShowDetail(false); setShowNumbers(false) }}
+                onClick={() => { setIsEditing(true); setShowDetail(false); setShowNumbers(null) }}
                 aria-label="Change location"
                 className="text-slate-300 hover:text-slate-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
               >

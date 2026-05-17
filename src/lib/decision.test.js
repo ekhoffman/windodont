@@ -4,7 +4,7 @@ import { decide } from './decision.js'
 describe('decide', () => {
   describe('NO — too cold (normal day)', () => {
     it('rejects when overnight low is below minimum', () => {
-      expect(decide(45, 70)).toEqual({ result: 'no', reason: "It's going to be too cold tonight." })
+      expect(decide(45, 70)).toEqual({ result: 'no', reason: "It's going to be too cold tonight.", reasonKey: 'too_cold' })
     })
 
 
@@ -19,7 +19,7 @@ describe('decide', () => {
 
   describe('NO — too warm', () => {
     it('rejects when overnight low is above maximum', () => {
-      expect(decide(78, 70)).toEqual({ result: 'no', reason: "It's going to be too warm tonight." })
+      expect(decide(78, 70)).toEqual({ result: 'no', reason: "It's going to be too warm tonight.", reasonKey: 'too_warm' })
     })
 
     it('rejects at exactly one above maximum', () => {
@@ -34,7 +34,7 @@ describe('decide', () => {
   describe('NO — insufficient cooling from daytime heat', () => {
     it('rejects when gap between daytime high and overnight low is too small', () => {
       // 80 high, 75 low → 5°F gap, not enough
-      expect(decide(75, 80)).toEqual({ result: 'no', reason: "It won't cool down enough from today's heat." })
+      expect(decide(75, 80)).toEqual({ result: 'no', reason: "It won't cool down enough from today's heat.", reasonKey: 'no_cooling' })
     })
 
     it('rejects at exactly the cooling gap boundary', () => {
@@ -57,7 +57,7 @@ describe('decide', () => {
 
   describe('YES — hot day bypasses minimum', () => {
     it('accepts a cold overnight low when daytime was very hot', () => {
-      expect(decide(45, 85)).toEqual({ result: 'yes', reason: null })
+      expect(decide(45, 85)).toEqual({ result: 'yes', reason: null, reasonKey: null })
     })
 
     it('accepts at the hot day threshold boundary', () => {
@@ -78,11 +78,11 @@ describe('decide', () => {
 
   describe('YES — normal comfortable night', () => {
     it('accepts a comfortable overnight low with a mild day', () => {
-      expect(decide(62, 70)).toEqual({ result: 'yes', reason: null })
+      expect(decide(62, 70)).toEqual({ result: 'yes', reason: null, reasonKey: null })
     })
 
     it('accepts without daytime high data', () => {
-      expect(decide(62, null)).toEqual({ result: 'yes', reason: null })
+      expect(decide(62, null)).toEqual({ result: 'yes', reason: null, reasonKey: null })
     })
 
     it('accepts when daytime high is unavailable and low is below minimum', () => {
@@ -93,7 +93,7 @@ describe('decide', () => {
 
   describe('NO — poor air quality', () => {
     it('rejects when AQI exceeds cap on a normal day', () => {
-      expect(decide(62, 70, 101)).toEqual({ result: 'no', reason: 'The air quality is too bad tonight.' })
+      expect(decide(62, 70, 101)).toEqual({ result: 'no', reason: 'The air quality is too bad tonight.', reasonKey: 'aqi' })
     })
 
     it('rejects at exactly one above the cap', () => {
@@ -119,7 +119,7 @@ describe('decide', () => {
     })
 
     it('rejects AQI 126 even on a scorching day', () => {
-      expect(decide(62, 96, 126).result).toBe('no')
+      expect(decide(62, 96, 126)).toEqual({ result: 'no', reason: "Even with today's heat, the air quality is too bad.", reasonKey: 'aqi_scorching' })
     })
 
     it('does not raise cap when daytime high is exactly at the scorching threshold', () => {

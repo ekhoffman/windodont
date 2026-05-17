@@ -57,7 +57,7 @@ export default function SettingsPanel({ open, onClose, triggerRef }) {
             className="flex items-center justify-between w-full text-sm font-medium text-slate-700 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
             aria-expanded={howOpen}
           >
-            🤷‍♀️ How does this work?
+            <span aria-hidden="true">🤷‍♀️</span> How does this work?
             <ChevronIcon open={howOpen} />
           </button>
 
@@ -77,7 +77,7 @@ export default function SettingsPanel({ open, onClose, triggerRef }) {
                   className="flex items-center justify-between w-full text-sm font-medium text-slate-700 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                   aria-expanded={tempOpen}
                 >
-                  🌡️ Temperature
+                  <span aria-hidden="true">🌡️</span> Temperature
                   <ChevronIcon open={tempOpen} />
                 </button>
                 {tempOpen && (
@@ -108,7 +108,7 @@ export default function SettingsPanel({ open, onClose, triggerRef }) {
                   className="flex items-center justify-between w-full text-sm font-medium text-slate-700 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                   aria-expanded={aqiOpen}
                 >
-                  😷 Air quality
+                  <span aria-hidden="true">😷</span> Air quality
                   <ChevronIcon open={aqiOpen} />
                 </button>
                 {aqiOpen && (

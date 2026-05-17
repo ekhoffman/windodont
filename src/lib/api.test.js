@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fetchWeatherData, fetchAQI, geocode } from './api.js'
+import { fetchWeatherData, fetchAQI, geocode, fetchSuggestions } from './api.js'
 
 // Build a synthetic Open-Meteo hourly response spanning two days.
 // times are local-format strings (no TZ suffix), as Open-Meteo returns them.
@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 
 describe('fetchWeatherData — overnight low window', () => {
-  it('picks the minimum temp across the 10pm–6am window', async () => {
+  it('averages the 4 coldest temps across the 10pm–6am window', async () => {
     // Simulate checking at 6pm on day 0. Overnight window = tonight 10pm–tomorrow 6am.
     const now = new Date('2026-05-09T18:00:00')
     vi.setSystemTime(now)
@@ -49,7 +49,7 @@ describe('fetchWeatherData — overnight low window', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
 
     const result = await fetchWeatherData(47.6, -122.3)
-    expect(result.overnightLow).toBe(55)
+    expect(result.overnightLow).toBe(56)  // 4 coldest [55,56,56,57] avg = 56
     expect(result.currentTemp).toBe(68)
   })
 
@@ -76,7 +76,7 @@ describe('fetchWeatherData — overnight low window', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
 
     const result = await fetchWeatherData(47.6, -122.3)
-    expect(result.overnightLow).toBe(55)  // not 39 from tomorrow's window
+    expect(result.overnightLow).toBe(56)  // 4 coldest [55,56,56,57] avg = 56, not 39 from tomorrow's window
   })
 })
 
@@ -248,5 +248,43 @@ describe('geocode — display name formatting', () => {
   it('throws when fetch fails', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false })
     await expect(geocode('Austin')).rejects.toThrow('Geocoding request failed')
+  })
+})
+
+describe('fetchSuggestions', () => {
+  function mockSuggestions(results) {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ results }),
+    })
+  }
+
+  it('filters to US results only', async () => {
+    mockSuggestions([
+      { name: 'Springfield', admin1: 'Illinois', country_code: 'US', latitude: 39.8, longitude: -89.6 },
+      { name: 'Springfield', admin1: null, country_code: 'GB', latitude: 51.9, longitude: -1.6 },
+    ])
+    const results = await fetchSuggestions('Springfield')
+    expect(results).toHaveLength(1)
+    expect(results[0].name).toBe('Springfield, IL')
+  })
+
+  it('limits results to the requested count', async () => {
+    const manyUS = Array.from({ length: 10 }, (_, i) => ({
+      name: `City${i}`, admin1: 'Texas', country_code: 'US', latitude: 30 + i, longitude: -97,
+    }))
+    mockSuggestions(manyUS)
+    const results = await fetchSuggestions('City', 3)
+    expect(results).toHaveLength(3)
+  })
+
+  it('returns empty array when fetch fails', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false })
+    expect(await fetchSuggestions('anything')).toEqual([])
+  })
+
+  it('returns empty array when no results', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+    expect(await fetchSuggestions('nowhere')).toEqual([])
   })
 })
