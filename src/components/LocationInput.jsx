@@ -90,9 +90,9 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
 
   return (
     <div className="flex flex-col items-center gap-2 w-full">
+      <label htmlFor="location-input" className="text-2xl text-slate-400 text-center">Enter your location below.</label>
       <div className="relative w-full">
         <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
-          <label htmlFor="location-input" className="sr-only">City, State or zip code</label>
           <input
             id="location-input"
             type="text"

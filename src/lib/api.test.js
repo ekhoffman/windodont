@@ -51,6 +51,9 @@ describe('fetchWeatherData — overnight low window', () => {
     const result = await fetchWeatherData(47.6, -122.3)
     expect(result.overnightLow).toBe(56)  // 4 coldest [55,56,56,57] avg = 56
     expect(result.currentTemp).toBe(68)
+    expect(result.overnightTempHours).toHaveLength(9)
+    expect(result.overnightTempHours[0]).toEqual({ hour: 22, temp: 58 })
+    expect(result.overnightTempHours[2]).toEqual({ hour: 0, temp: 55 })
   })
 
   it('does not mix two overnight windows when checking late at night', async () => {
@@ -77,6 +80,9 @@ describe('fetchWeatherData — overnight low window', () => {
 
     const result = await fetchWeatherData(47.6, -122.3)
     expect(result.overnightLow).toBe(56)  // 4 coldest [55,56,56,57] avg = 56, not 39 from tomorrow's window
+    expect(result.overnightTempHours).toHaveLength(8)  // 11pm is exactly now (not past), plus 0–6
+    expect(result.overnightTempHours[0]).toEqual({ hour: 23, temp: 70 })
+    expect(result.overnightTempHours[1]).toEqual({ hour: 0, temp: 58 })
   })
 })
 
@@ -171,10 +177,14 @@ describe('fetchAQI', () => {
     payload.current = { time: '2026-05-09T18:00', pm2_5: 8 }
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
 
-    const { currentAQI, forecastAQI } = await fetchAQI(47.6, -122.3)
+    const { currentAQI, forecastAQI, overnightAQIHours } = await fetchAQI(47.6, -122.3)
     expect(currentAQI).toBe(33)          // pm25=8 → AQI 33
     expect(forecastAQI).toBeGreaterThan(80)
     expect(forecastAQI).toBeLessThan(101)
+    expect(overnightAQIHours).toHaveLength(9)
+    expect(overnightAQIHours.every(h => 'hour' in h && 'aqi' in h)).toBe(true)
+    expect(overnightAQIHours[0].hour).toBe(22)
+    expect(overnightAQIHours[2].hour).toBe(0)
   })
 
   it('currentAQI is null when current block is missing', async () => {

@@ -53,6 +53,7 @@ export async function fetchAQI(latitude, longitude) {
   const now = new Date()
   const overnightHours = new Set([22, 23, 0, 1, 2, 3, 4, 5, 6])
   const overnightPM25 = []
+  const overnightAQIHours = []
   let inWindow = false
   for (let i = 0; i < times.length; i++) {
     const t = new Date(times[i])
@@ -60,16 +61,20 @@ export async function fetchAQI(latitude, longitude) {
     const hour = parseInt(times[i].slice(11, 13), 10)
     if (overnightHours.has(hour)) {
       inWindow = true
-      if (pm25Values[i] != null) overnightPM25.push(pm25Values[i])
+      if (pm25Values[i] != null) {
+        overnightPM25.push(pm25Values[i])
+        const aqi = pm25ToAQI(pm25Values[i])
+        if (aqi != null) overnightAQIHours.push({ hour, aqi })
+      }
     } else if (inWindow) {
       break
     }
   }
 
-  if (!overnightPM25.length) return { currentAQI, forecastAQI: null }
+  if (!overnightPM25.length) return { currentAQI, forecastAQI: null, overnightAQIHours: [] }
   const top4 = [...overnightPM25].sort((a, b) => b - a).slice(0, 4)
   const avgPM25 = top4.reduce((sum, v) => sum + v, 0) / top4.length
-  return { currentAQI, forecastAQI: pm25ToAQI(avgPM25) }
+  return { currentAQI, forecastAQI: pm25ToAQI(avgPM25), overnightAQIHours }
 }
 
 function formatResult(r) {
@@ -138,6 +143,7 @@ export async function fetchWeatherData(latitude, longitude) {
   // we exit it (i.e. hit a daytime hour after having already collected some temps).
   const overnightHours = new Set([22, 23, 0, 1, 2, 3, 4, 5, 6])
   const overnightTemps = []
+  const overnightTempHours = []
   let inWindow = false
   for (let i = 0; i < times.length; i++) {
     const t = new Date(times[i])
@@ -146,6 +152,7 @@ export async function fetchWeatherData(latitude, longitude) {
     if (overnightHours.has(hour)) {
       inWindow = true
       overnightTemps.push(temps[i])
+      overnightTempHours.push({ hour, temp: temps[i] })
     } else if (inWindow) {
       break  // exited the overnight window, stop
     }
@@ -154,5 +161,5 @@ export async function fetchWeatherData(latitude, longitude) {
   if (!overnightTemps.length) throw new Error('No overnight forecast data found')
   const bottom4 = [...overnightTemps].sort((a, b) => a - b).slice(0, 4)
   const overnightLow = bottom4.reduce((sum, v) => sum + v, 0) / bottom4.length
-  return { currentTemp, overnightLow, daytimeHigh }
+  return { currentTemp, overnightLow, daytimeHigh, overnightTempHours }
 }

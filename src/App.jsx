@@ -2,10 +2,13 @@ import { useState, useEffect, useRef } from 'react'
 import LocationInput from './components/LocationInput.jsx'
 import WindowIllustration from './components/WindowIllustration.jsx'
 import SettingsPanel, { SlidersIcon } from './components/SettingsPanel.jsx'
+import OvernightChart from './components/OvernightChart.jsx'
 import { fetchWeatherData, fetchAQI } from './lib/api.js'
 import { decide, MIN_TEMP, MAX_TEMP, AQI_CAP, AQI_CAP_SCORCHING, SCORCHING_DAY_THRESHOLD, HOT_DAY_THRESHOLD, COOLING_GAP_MIN } from './lib/decision.js'
 
 const STORAGE_KEY = 'windont_location'
+const CACHE_KEY = 'windont_cache'
+const STALE_MS = 60 * 60 * 1000
 
 const FAVICON = {
   idle: `data:image/svg+xml,${encodeURIComponent(
@@ -51,32 +54,52 @@ export default function App() {
       return null
     }
   })
-  const [currentTemp, setCurrentTemp] = useState(null)
-  const [overnightLow, setOvernightLow] = useState(null)
-  const [daytimeHigh, setDaytimeHigh] = useState(null)
-  const [currentAQI, setCurrentAQI] = useState(null)
-  const [forecastAQI, setForecastAQI] = useState(null)
-  const [decision, setDecision] = useState(null)
-  const [reason, setReason] = useState(null)
-  const [reasonKey, setReasonKey] = useState(null)
+  const [initialCache] = useState(() => {
+    try {
+      const locRaw = localStorage.getItem(STORAGE_KEY)
+      if (!locRaw) return null
+      const loc = JSON.parse(locRaw)
+      const cacheRaw = localStorage.getItem(CACHE_KEY)
+      if (!cacheRaw) return null
+      const cache = JSON.parse(cacheRaw)
+      if (cache.locationKey !== `${loc.latitude},${loc.longitude}`) return null
+      return cache
+    } catch { return null }
+  })
+  const [currentTemp, setCurrentTemp]             = useState(initialCache?.currentTemp             ?? null)
+  const [overnightLow, setOvernightLow]           = useState(initialCache?.overnightLow            ?? null)
+  const [daytimeHigh, setDaytimeHigh]             = useState(initialCache?.daytimeHigh             ?? null)
+  const [currentAQI, setCurrentAQI]               = useState(initialCache?.currentAQI              ?? null)
+  const [forecastAQI, setForecastAQI]             = useState(initialCache?.forecastAQI             ?? null)
+  const [decision, setDecision]                   = useState(initialCache?.decision                ?? null)
+  const [reason, setReason]                       = useState(initialCache?.reason                  ?? null)
+  const [reasonKey, setReasonKey]                 = useState(initialCache?.reasonKey               ?? null)
+  const [overnightTempHours, setOvernightTempHours] = useState(initialCache?.overnightTempHours   ?? null)
+  const [overnightAQIHours, setOvernightAQIHours]   = useState(initialCache?.overnightAQIHours    ?? null)
+  const [showChart, setShowChart] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [isEditing, setIsEditing] = useState(false)
-  const [showDetail, setShowDetail] = useState(false)
+  const [showDetail, setShowDetail] = useState(initialCache?.decision === 'no')
+  const [showResult, setShowResult] = useState(initialCache?.decision != null)
   const [showNumbers, setShowNumbers] = useState(null)
+  const [fetchKey, setFetchKey] = useState(0)
+  const lastFetchedAt = useRef(initialCache?.fetchedAt ?? null)
+  const showTimerRef = useRef(null)
+  const detailTimerRef = useRef(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsTriggerRef = useRef(null)
 
   useEffect(() => {
     if (!location) return
     let cancelled = false
-    setLoading(true)
+    if (!decision) setLoading(true)
     setError(null)
     Promise.all([
       fetchWeatherData(location.latitude, location.longitude),
       fetchAQI(location.latitude, location.longitude).catch(() => ({ currentAQI: null, forecastAQI: null })),
     ])
-      .then(([{ currentTemp: temp, overnightLow: low, daytimeHigh: high }, { currentAQI: cur, forecastAQI: forecast }]) => {
+      .then(([{ currentTemp: temp, overnightLow: low, daytimeHigh: high, overnightTempHours: tempHours }, { currentAQI: cur, forecastAQI: forecast, overnightAQIHours: aqiHours }]) => {
         if (cancelled) return
         const { result, reason: why, reasonKey: rKey } = decide(low, high, forecast)
         setCurrentTemp(temp)
@@ -87,7 +110,31 @@ export default function App() {
         setDecision(result)
         setReason(why)
         setReasonKey(rKey)
-        if (result === 'no') setShowDetail(true)
+        setOvernightTempHours(tempHours ?? null)
+        setOvernightAQIHours(aqiHours ?? null)
+        lastFetchedAt.current = Date.now()
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({
+            locationKey: `${location.latitude},${location.longitude}`,
+            currentTemp: temp,
+            overnightLow: low,
+            daytimeHigh: high,
+            currentAQI: cur,
+            forecastAQI: forecast,
+            decision: result,
+            reason: why,
+            reasonKey: rKey,
+            overnightTempHours: tempHours ?? null,
+            overnightAQIHours: aqiHours ?? null,
+            fetchedAt: lastFetchedAt.current,
+          }))
+        } catch { /* storage full — ignore */ }
+        showTimerRef.current = setTimeout(() => {
+          setShowResult(true)
+          if (result === 'no') {
+            detailTimerRef.current = setTimeout(() => setShowDetail(true), 350)
+          }
+        }, 350)
       })
       .catch((err) => {
         if (cancelled) return
@@ -96,7 +143,24 @@ export default function App() {
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      clearTimeout(showTimerRef.current)
+      clearTimeout(detailTimerRef.current)
+    }
+  }, [location, fetchKey])
+
+  useEffect(() => {
+    if (!location) return
+    function onVisibilityChange() {
+      if (document.visibilityState !== 'visible') return
+      if (!lastFetchedAt.current) return
+      if (Date.now() - lastFetchedAt.current > STALE_MS) {
+        setFetchKey(k => k + 1)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
   }, [location])
 
   useEffect(() => {
@@ -112,34 +176,44 @@ export default function App() {
 
   function handleLocation(loc) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(loc))
+    localStorage.removeItem(CACHE_KEY)
     setLocation(loc)
     setIsEditing(false)
     setDecision(null)
     setReason(null)
     setReasonKey(null)
     setShowDetail(false)
+    setShowResult(false)
     setShowNumbers(null)
+    setShowChart(null)
     setCurrentTemp(null)
     setOvernightLow(null)
     setDaytimeHigh(null)
     setCurrentAQI(null)
     setForecastAQI(null)
+    setOvernightTempHours(null)
+    setOvernightAQIHours(null)
   }
 
   function handleClearLocation() {
     localStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(CACHE_KEY)
     setLocation(null)
     setIsEditing(false)
     setDecision(null)
     setReason(null)
     setReasonKey(null)
     setShowDetail(false)
+    setShowResult(false)
     setShowNumbers(null)
+    setShowChart(null)
     setCurrentTemp(null)
     setOvernightLow(null)
     setDaytimeHigh(null)
     setCurrentAQI(null)
     setForecastAQI(null)
+    setOvernightTempHours(null)
+    setOvernightAQIHours(null)
   }
 
   const isYes = decision === 'yes'
@@ -184,9 +258,11 @@ export default function App() {
         {/* Illustration — always visible, cross-fades between states */}
         <WindowIllustration state={decision ?? 'idle'} />
 
-        {/* Result — conditionally rendered; only present when a decision exists */}
-        {decision && !isEditing && (
-        <div aria-live="polite" className="w-full text-center flex flex-col items-center">
+        {/* Result — wrapper always rendered to reserve space and prevent h-24 from jumping */}
+        <div className="w-full min-h-9 flex flex-col items-center">
+        <div aria-live="polite" className={`w-full text-center flex flex-col items-center transition-opacity duration-300 ${showResult && !isEditing ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+        {decision && (
+        <>
           <div className="flex items-center justify-center gap-2">
             <p className={`font-display text-2xl ${isYes ? 'text-sky-500' : 'text-red-500'}`}>
               {isYes ? 'Windo!' : "Windon't."}
@@ -290,8 +366,10 @@ export default function App() {
 
           </div>
           )}
-        </div>
+        </>
         )}
+        </div>
+        </div>
 
         {/* Bottom section — fixed height, crossfades between edit and display so y-position never shifts */}
         <div className="w-full relative h-24">
@@ -314,7 +392,7 @@ export default function App() {
               <LocationPinIcon />
               <p className="text-slate-700 text-base">{location?.name}</p>
               <button
-                onClick={() => { setIsEditing(true); setShowDetail(false); setShowNumbers(null) }}
+                onClick={() => { setIsEditing(true); setShowDetail(false); setShowNumbers(null); setShowChart(null) }}
                 aria-label="Change location"
                 className="text-slate-300 hover:text-slate-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
               >
@@ -353,12 +431,12 @@ export default function App() {
                       : <span />}
                   </>
                 )}
-                <span className="flex items-center justify-end gap-1 text-slate-600 text-sm"><MoonIcon />Tonight</span>
-                <span className="flex items-center gap-0.5 text-slate-600 text-sm">
+                <button onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')} aria-label="Show overnight temperature chart" className="flex items-center justify-end gap-1 text-slate-600 text-sm hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"><MoonIcon />Tonight</button>
+                <button onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')} aria-label={`Tonight's low: ${Math.round(overnightLow)}°F — show chart`} className="flex items-center gap-0.5 text-slate-600 text-sm hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded">
                   <ThermometerIcon />{Math.round(overnightLow)}°F
-                </span>
+                </button>
                 {forecastAQI != null
-                  ? <span className={`flex items-center gap-0.5 text-sm ${aqiLabel(forecastAQI).color}`}><AirIcon />{forecastAQI}</span>
+                  ? <button onClick={() => setShowChart(v => v === 'aqi' ? null : 'aqi')} aria-label={`Tonight's air quality: AQI ${forecastAQI} — show chart`} className={`flex items-center gap-0.5 text-sm ${aqiLabel(forecastAQI).color} hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded`}><AirIcon />{forecastAQI}</button>
                   : <span />}
               </div>
             )}
@@ -366,19 +444,30 @@ export default function App() {
 
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-2">
-          <span>Powered by</span>
-          <a
-            href="https://open-meteo.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="border border-slate-200 rounded-full px-2 py-0.5 hover:border-sky-300 hover:text-sky-500 transition-colors"
-          >
-            Open-Meteo{' '}<span aria-hidden="true">☄️</span>
-          </a>
-        </div>
-
       </div>
+
+      {showChart && !isEditing && (() => {
+        const chartHours = showChart === 'temp' ? overnightTempHours : overnightAQIHours
+        if (!chartHours?.length) return null
+        return (
+          <div className="w-full max-w-sm mt-2">
+            <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? setShowChart : null} onClose={() => setShowChart(null)} />
+          </div>
+        )
+      })()}
+
+      <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-2">
+        <span>Powered by</span>
+        <a
+          href="https://open-meteo.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="border border-slate-200 rounded-full px-2 py-0.5 hover:border-sky-300 hover:text-sky-500 transition-colors"
+        >
+          Open-Meteo{' '}<span aria-hidden="true">☄️</span>
+        </a>
+      </div>
+
     </div>
   )
 }
