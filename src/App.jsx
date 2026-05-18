@@ -278,7 +278,17 @@ export default function App() {
             )}
           </div>
           {showDetail && (
-          <div role="region" aria-label="Why?" className="relative w-full h-24 mt-2 px-2 border border-slate-200 rounded-lg">
+          <div role="region" aria-label="Why?" className="w-full h-24 mt-2 border border-slate-200 rounded-lg flex flex-col">
+              <div className="flex justify-end px-1.5 pt-1.5 shrink-0">
+                <button
+                  onClick={() => { setShowDetail(false); setShowNumbers(null) }}
+                  aria-label="Close explanation"
+                  className="text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+              <div className="flex-1 relative px-2">
 
               {/* Prose layer */}
               <div className={`absolute inset-0 flex flex-col items-center justify-center gap-2 transition-all duration-300 ${!showDetail || showNumbers != null ? 'opacity-0 translate-y-1 pointer-events-none' : 'opacity-100 translate-y-0'}`}>
@@ -364,6 +374,7 @@ export default function App() {
                 )
               })()}
 
+              </div>
           </div>
           )}
         </>
@@ -419,7 +430,7 @@ export default function App() {
             )}
 
             {!loading && !error && decision && overnightLow != null && (
-              <div className="mt-1.5 grid grid-cols-[auto_auto_auto] gap-x-2 gap-y-0.5 items-center">
+              <div className="mt-3 grid grid-cols-[auto_auto_auto] gap-x-2 gap-y-0.5 items-center">
                 {currentTemp != null && (
                   <>
                     <span className="flex items-center justify-end gap-1 text-slate-600 text-sm"><ClockIcon />Now</span>
@@ -456,16 +467,26 @@ export default function App() {
         )
       })()}
 
-      <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-2">
-        <span>Powered by</span>
-        <a
-          href="https://open-meteo.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="border border-slate-200 rounded-full px-2 py-0.5 hover:border-sky-300 hover:text-sky-500 transition-colors"
-        >
-          Open-Meteo{' '}<span aria-hidden="true">☄️</span>
-        </a>
+      <div className={`flex items-center gap-3 text-xs text-slate-400 ${showChart && !isEditing ? 'mt-6' : 'mt-2'}`}>
+        <span className="shrink-0">Powered by</span>
+        <div className="grid grid-cols-2 gap-1">
+          <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer"
+            className="border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
+            <OpenMeteoIcon />Open-Meteo
+          </a>
+          <a href="https://claude.ai" target="_blank" rel="noopener noreferrer"
+            className="border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
+            <ClaudeIcon />Claude
+          </a>
+          <a href="https://github.com/ekhoffman/windont" target="_blank" rel="noopener noreferrer"
+            className="border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
+            <GitHubIcon />GitHub
+          </a>
+          <a href="https://pages.cloudflare.com" target="_blank" rel="noopener noreferrer"
+            className="border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
+            <CloudflareIcon />Cloudflare
+          </a>
+        </div>
       </div>
 
     </div>
@@ -524,6 +545,46 @@ function ResetIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
       <path fillRule="evenodd" clipRule="evenodd" d="M4 10a6 6 0 1 1 1.757 4.243.75.75 0 1 0-1.06 1.06A7.5 7.5 0 1 0 2.5 10H1.25a.25.25 0 0 0-.177.427l1.75 1.75a.25.25 0 0 0 .354 0l1.75-1.75A.25.25 0 0 0 4.75 10H4z" />
+    </svg>
+  )
+}
+
+function CloseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+      <path fillRule="evenodd" clipRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" />
+    </svg>
+  )
+}
+
+function OpenMeteoIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d="M5.5 16C3.567 16 2 14.433 2 12.5C2 10.6916 3.37146 9.20358 5.13102 9.01922C5.04553 8.69382 5 8.35223 5 8C5 5.79086 6.79086 4 9 4C10.8788 4 12.4551 5.29538 12.8845 7.04175C13.0857 7.01422 13.2912 7 13.5 7C15.9853 7 18 9.01472 18 11.5C18 13.9853 15.9853 16 13.5 16H5.5Z" />
+    </svg>
+  )
+}
+
+function GitHubIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+    </svg>
+  )
+}
+
+function CloudflareIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727" />
+    </svg>
+  )
+}
+
+function ClaudeIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" />
     </svg>
   )
 }

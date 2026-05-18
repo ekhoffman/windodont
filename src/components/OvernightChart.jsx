@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 const HOUR_LABEL = {
   22: '10p', 23: '11p',
   0: '12a', 1: '1a', 2: '2a', 3: '3a', 4: '4a', 5: '5a', 6: '6a',
@@ -24,7 +26,16 @@ function AirIcon() {
   )
 }
 
+function CloseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+      <path fillRule="evenodd" clipRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" />
+    </svg>
+  )
+}
+
 export default function OvernightChart({ type, hours, onSwitch, onClose }) {
+  const [hoveredHour, setHoveredHour] = useState(null)
   if (!hours?.length) return null
 
   const values = hours.map(h => type === 'temp' ? h.temp : h.aqi)
@@ -38,9 +49,13 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
   const hi = maxV + spread * 0.15
   const scale = (v) => Math.max(2, ((v - lo) / (hi - lo)) * CHART_H)
 
-  const sorted = [...hours].sort((a, b) =>
-    type === 'temp' ? a.temp - b.temp : b.aqi - a.aqi
-  )
+  const sorted = [...hours].sort((a, b) => {
+    const aVal = type === 'temp' ? a.temp : a.aqi
+    const bVal = type === 'temp' ? b.temp : b.aqi
+    const diff = type === 'temp' ? aVal - bVal : bVal - aVal
+    if (diff !== 0) return diff
+    return hours.indexOf(b) - hours.indexOf(a)
+  })
   const worstHours = new Set(sorted.slice(0, 4).map(h => h.hour))
 
   const dimColor = '#e2e8f0'
@@ -67,7 +82,7 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
   const activeTabCls = type === 'temp'
     ? 'flex items-center gap-1 text-xs font-medium border-b-2 pb-0.5 text-sky-500 border-sky-400'
     : `flex items-center gap-1 text-xs font-medium border-b-2 pb-0.5 ${aqiTabCls(avgTop4AQI)}`
-  const inactiveTabCls = 'flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded'
+  const inactiveTabCls = 'flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded'
 
   const srSummary = type === 'temp'
     ? `4 coldest overnight hours: ${top4.map(h => `${HOUR_LABEL[h.hour] ?? h.hour} ${Math.round(h.temp)}°`).join(', ')}`
@@ -90,48 +105,47 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
         <button
           onClick={onClose}
           aria-label="Close chart"
-          className="text-slate-400 hover:text-slate-600 transition-colors text-base leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+          className="text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
         >
-          ×
+          <CloseIcon />
         </button>
       </div>
 
       <div id="chart-tabpanel" role="tabpanel" aria-label={type === 'temp' ? 'Temperature chart' : 'Air quality chart'}>
         <p className="sr-only">{srSummary}</p>
         <svg
-          viewBox={`0 0 ${CHART_W} ${CHART_H + LABEL_H + 2}`}
+          viewBox={`-6 -10 ${CHART_W + 12} ${CHART_H + LABEL_H + 12}`}
           width="100%"
-          style={{ display: 'block', marginBottom: '6px' }}
+          style={{ display: 'block', marginBottom: '6px', cursor: 'default' }}
           aria-hidden="true"
         >
           {hours.map((h, i) => {
-            const value = type === 'temp' ? h.temp : h.aqi
+            const value = Math.round(type === 'temp' ? h.temp : h.aqi)
             const bh = scale(value)
             const x = i * (barW + BAR_GAP)
             const y = CHART_H - bh
             const highlight = worstHours.has(h.hour)
+            const hovered = hoveredHour === h.hour
             const label = HOUR_LABEL[h.hour] ?? String(h.hour)
-
-            const displayValue = type === 'temp'
-              ? `${Math.round(value)}°`
-              : String(Math.round(value))
-
+            const displayValue = type === 'temp' ? `${value}°` : String(value)
             const color = barColor(value)
             return (
-              <g key={h.hour}>
+              <g key={h.hour} onMouseEnter={() => setHoveredHour(h.hour)} onMouseLeave={() => setHoveredHour(null)}>
+                {/* transparent hit area covering full column height for easy hover */}
+                <rect x={x} y={0} width={barW} height={CHART_H} fill="transparent" />
                 <rect
                   x={x} y={y} width={barW} height={bh}
-                  fill={highlight ? color : dimColor}
+                  fill={highlight ? color : hovered ? '#cbd5e1' : dimColor}
                   rx="1"
                 />
-                {highlight && (
+                {(highlight || hovered) && (
                   <text
                     x={x + barW / 2}
                     y={y - 2}
                     textAnchor="middle"
                     fontSize="7"
                     fontWeight="600"
-                    fill={color}
+                    fill={highlight ? color : '#94a3b8'}
                     fontFamily="sans-serif"
                   >
                     {displayValue}

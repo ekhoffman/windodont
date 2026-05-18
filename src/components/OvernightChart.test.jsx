@@ -40,7 +40,8 @@ describe('OvernightChart', () => {
   it('renders one bar rect per hour', () => {
     const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
     const rects = container.querySelectorAll('rect')
-    expect(rects).toHaveLength(TEMP_HOURS.length)
+    // 2 rects per bar: transparent hit area + colored bar
+    expect(rects).toHaveLength(TEMP_HOURS.length * 2)
   })
 
   it('calls onClose when × button is clicked', () => {
