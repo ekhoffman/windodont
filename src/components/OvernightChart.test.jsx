@@ -127,6 +127,38 @@ describe('OvernightChart', () => {
     })
   })
 
+  describe('pointer interaction', () => {
+    it('onPointerEnter on a non-highlighted bar shows its value label', () => {
+      const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
+      // hour 22 (index 0) is warmest — not in coldest-4, no value text at rest
+      const groups = container.querySelectorAll('svg g')
+      const textsBefore = Array.from(container.querySelectorAll('text')).map(el => el.textContent)
+      expect(textsBefore).not.toContain('65°')
+
+      fireEvent.pointerEnter(groups[0])
+      const textsAfter = Array.from(container.querySelectorAll('text')).map(el => el.textContent)
+      expect(textsAfter).toContain('65°')
+    })
+
+    it('onPointerLeave removes the value label from a non-highlighted bar', () => {
+      const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
+      const groups = container.querySelectorAll('svg g')
+      fireEvent.pointerEnter(groups[0])
+      fireEvent.pointerLeave(groups[0])
+      const texts = Array.from(container.querySelectorAll('text')).map(el => el.textContent)
+      expect(texts).not.toContain('65°')
+    })
+
+    it('onPointerEnter on an already-highlighted bar does not duplicate its value label', () => {
+      const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
+      // hour 0 (index 2) is coldest — already highlighted, already shows '55°'
+      const groups = container.querySelectorAll('svg g')
+      fireEvent.pointerEnter(groups[2])
+      const matches = Array.from(container.querySelectorAll('text')).filter(el => el.textContent === '55°')
+      expect(matches).toHaveLength(1)
+    })
+  })
+
   describe('hour labels', () => {
     it('renders 10p label for hour 22', () => {
       const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)

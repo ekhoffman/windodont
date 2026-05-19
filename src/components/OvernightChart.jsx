@@ -122,7 +122,7 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
             const displayValue = type === 'temp' ? `${value}°` : String(value)
             const color = type === 'temp' ? '#38bdf8' : aqiStyle(value).bar
             return (
-              <g key={h.hour} onMouseEnter={() => setHoveredHour(h.hour)} onMouseLeave={() => setHoveredHour(null)}>
+              <g key={h.hour} onPointerEnter={() => setHoveredHour(h.hour)} onPointerLeave={() => setHoveredHour(null)}>
                 {/* transparent hit area covering full column height for easy hover */}
                 <rect x={x} y={0} width={barW} height={CHART_H} fill="transparent" />
                 <rect

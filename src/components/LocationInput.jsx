@@ -121,6 +121,7 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
         {suggestions.length > 0 && (
           <ul
             role="listbox"
+            aria-label="Location suggestions"
             className="absolute left-0 right-0 top-full mt-1 z-10 bg-white border border-slate-200 rounded-lg shadow-md overflow-hidden"
           >
             {suggestions.map((s, i) => (
