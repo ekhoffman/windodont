@@ -27,10 +27,12 @@ const PM25_BREAKPOINTS = [
   [350.5, 500.4, 401, 500],
 ]
 
+const OVERNIGHT_HOURS = new Set([22, 23, 0, 1, 2, 3, 4, 5, 6])
+
 function pm25ToAQI(pm25) {
-  const bp = PM25_BREAKPOINTS.find(([lo, hi]) => pm25 >= lo && pm25 <= hi)
-  if (!bp) return null
-  const [pmLo, pmHi, aqiLo, aqiHi] = bp
+  const match = PM25_BREAKPOINTS.find(([lo, hi]) => pm25 >= lo && pm25 <= hi)
+  if (!match) return null
+  const [pmLo, pmHi, aqiLo, aqiHi] = match
   return Math.round(((aqiHi - aqiLo) / (pmHi - pmLo)) * (pm25 - pmLo) + aqiLo)
 }
 
@@ -51,7 +53,6 @@ export async function fetchAQI(latitude, longitude) {
   if (!times?.length) return { currentAQI, forecastAQI: null }
 
   const now = new Date()
-  const overnightHours = new Set([22, 23, 0, 1, 2, 3, 4, 5, 6])
   const overnightPM25 = []
   const overnightAQIHours = []
   let inWindow = false
@@ -59,7 +60,7 @@ export async function fetchAQI(latitude, longitude) {
     const t = new Date(times[i])
     if (t < now) continue
     const hour = parseInt(times[i].slice(11, 13), 10)
-    if (overnightHours.has(hour)) {
+    if (OVERNIGHT_HOURS.has(hour)) {
       inWindow = true
       if (pm25Values[i] != null) {
         overnightPM25.push(pm25Values[i])
@@ -141,7 +142,6 @@ export async function fetchWeatherData(latitude, longitude) {
   // Overnight low: min temp in the next 10pm–6am window.
   // We collect hours from the first overnight window we enter, then stop when
   // we exit it (i.e. hit a daytime hour after having already collected some temps).
-  const overnightHours = new Set([22, 23, 0, 1, 2, 3, 4, 5, 6])
   const overnightTemps = []
   const overnightTempHours = []
   let inWindow = false
@@ -149,7 +149,7 @@ export async function fetchWeatherData(latitude, longitude) {
     const t = new Date(times[i])
     if (t < now) continue
     const hour = parseInt(times[i].slice(11, 13), 10)
-    if (overnightHours.has(hour)) {
+    if (OVERNIGHT_HOURS.has(hour)) {
       inWindow = true
       overnightTemps.push(temps[i])
       overnightTempHours.push({ hour, temp: temps[i] })

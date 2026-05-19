@@ -59,19 +59,11 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
   const worstHours = new Set(sorted.slice(0, 4).map(h => h.hour))
 
   const dimColor = '#e2e8f0'
-  function barColor(value) {
-    if (type === 'temp') return '#38bdf8'
-    if (value <= 50)  return '#22c55e'
-    if (value <= 100) return '#eab308'
-    if (value <= 150) return '#f97316'
-    return '#ef4444'
-  }
-
-  function aqiTabCls(value) {
-    if (value <= 50)  return 'text-green-500 border-green-400'
-    if (value <= 100) return 'text-yellow-500 border-yellow-400'
-    if (value <= 150) return 'text-orange-500 border-orange-400'
-    return 'text-red-500 border-red-400'
+  function aqiStyle(value) {
+    if (value <= 50)  return { bar: '#22c55e', tab: 'text-green-500 border-green-400' }
+    if (value <= 100) return { bar: '#eab308', tab: 'text-yellow-500 border-yellow-400' }
+    if (value <= 150) return { bar: '#f97316', tab: 'text-orange-500 border-orange-400' }
+    return              { bar: '#ef4444',  tab: 'text-red-500 border-red-400' }
   }
 
   const top4 = sorted.slice(0, Math.min(4, sorted.length))
@@ -81,7 +73,7 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
 
   const activeTabCls = type === 'temp'
     ? 'flex items-center gap-1 text-xs font-medium border-b-2 pb-0.5 text-sky-500 border-sky-400'
-    : `flex items-center gap-1 text-xs font-medium border-b-2 pb-0.5 ${aqiTabCls(avgTop4AQI)}`
+    : `flex items-center gap-1 text-xs font-medium border-b-2 pb-0.5 ${aqiStyle(avgTop4AQI).tab}`
   const inactiveTabCls = 'flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded'
 
   const srSummary = type === 'temp'
@@ -128,7 +120,7 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
             const hovered = hoveredHour === h.hour
             const label = HOUR_LABEL[h.hour] ?? String(h.hour)
             const displayValue = type === 'temp' ? `${value}°` : String(value)
-            const color = barColor(value)
+            const color = type === 'temp' ? '#38bdf8' : aqiStyle(value).bar
             return (
               <g key={h.hour} onMouseEnter={() => setHoveredHour(h.hour)} onMouseLeave={() => setHoveredHour(null)}>
                 {/* transparent hit area covering full column height for easy hover */}

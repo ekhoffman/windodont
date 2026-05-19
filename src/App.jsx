@@ -174,11 +174,7 @@ export default function App() {
     document.getElementById('favicon').href = FAVICON[state]
   }, [decision])
 
-  function handleLocation(loc) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(loc))
-    localStorage.removeItem(CACHE_KEY)
-    setLocation(loc)
-    setIsEditing(false)
+  function resetWeatherState() {
     setDecision(null)
     setReason(null)
     setReasonKey(null)
@@ -195,25 +191,20 @@ export default function App() {
     setOvernightAQIHours(null)
   }
 
+  function handleLocation(loc) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(loc))
+    localStorage.removeItem(CACHE_KEY)
+    setLocation(loc)
+    setIsEditing(false)
+    resetWeatherState()
+  }
+
   function handleClearLocation() {
     localStorage.removeItem(STORAGE_KEY)
     localStorage.removeItem(CACHE_KEY)
     setLocation(null)
     setIsEditing(false)
-    setDecision(null)
-    setReason(null)
-    setReasonKey(null)
-    setShowDetail(false)
-    setShowResult(false)
-    setShowNumbers(null)
-    setShowChart(null)
-    setCurrentTemp(null)
-    setOvernightLow(null)
-    setDaytimeHigh(null)
-    setCurrentAQI(null)
-    setForecastAQI(null)
-    setOvernightTempHours(null)
-    setOvernightAQIHours(null)
+    resetWeatherState()
   }
 
   const isYes = decision === 'yes'
