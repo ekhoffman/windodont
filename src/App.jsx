@@ -90,6 +90,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsTriggerRef = useRef(null)
   const chartRef = useRef(null)
+  const titleRef = useRef(null)
   const showChartInitRef = useRef(true)
   const isEditingInitRef = useRef(true)
 
@@ -182,7 +183,7 @@ export default function App() {
     if (window.innerWidth >= 640) return
     requestAnimationFrame(() => {
       if (!showChart) {
-        window.scrollTo({ top: 0, behavior: 'smooth' })
+        titleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       } else {
         chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }
@@ -192,7 +193,7 @@ export default function App() {
   useEffect(() => {
     if (isEditingInitRef.current) { isEditingInitRef.current = false; return }
     if (window.innerWidth >= 640) return
-    if (!isEditing) requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }))
+    if (!isEditing) requestAnimationFrame(() => titleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }, [isEditing])
 
   function resetWeatherState() {
@@ -255,7 +256,7 @@ export default function App() {
 
         {/* Title — always visible */}
         <div className="relative w-full flex items-center justify-center">
-          <h1 className="font-display text-2xl text-slate-700 tracking-tight">Windo or Windon't?</h1>
+          <h1 ref={titleRef} className="font-display text-2xl text-slate-700 tracking-tight">Windo or Windon't?</h1>
           <button
             ref={settingsTriggerRef}
             onClick={() => setSettingsOpen(true)}
@@ -405,6 +406,7 @@ export default function App() {
                 onLocation={handleLocation}
                 initialValue={location && isEditing ? location.name : ''}
                 onCancel={isEditing ? () => setIsEditing(false) : undefined}
+                isActive={!location || isEditing}
               />
             </div>
           </div>

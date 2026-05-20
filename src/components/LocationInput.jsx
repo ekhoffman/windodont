@@ -9,7 +9,7 @@ function filterSuggestions(results, query) {
   return filtered.filter((s, i, arr) => arr.findIndex(x => x.name === s.name) === i)
 }
 
-export default function LocationInput({ onLocation, initialValue = '', onCancel }) {
+export default function LocationInput({ onLocation, initialValue = '', onCancel, isActive = true }) {
   const [query, setQuery] = useState(initialValue)
   const [suggestions, setSuggestions] = useState([])
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
@@ -106,7 +106,7 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
             autoFocus
             onFocus={(e) => {
               e.target.select()
-              if (window.innerWidth < 640) {
+              if (isActive && window.innerWidth < 640) {
                 const el = e.target
                 setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350)
               }
