@@ -446,25 +446,47 @@ export default function App() {
             )}
 
             {!loading && !error && decision && overnightLow != null && (
-              <div className="mt-3 grid grid-cols-[auto_auto_auto] gap-x-2 gap-y-0.5 items-center">
+              <div className="mt-3 flex flex-col gap-1.5 w-full">
                 {currentTemp != null && (
-                  <>
-                    <span className="flex items-center justify-end gap-1 text-slate-600 text-sm"><ClockIcon />Now</span>
-                    <span className="flex items-center gap-0.5 text-slate-600 text-sm">
-                      <ThermometerIcon />{Math.round(currentTemp)}°F
+                  <div className="flex items-stretch rounded-full overflow-hidden border border-slate-200">
+                    <span className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 text-white text-sm">
+                      <ClockIcon />Now
                     </span>
-                    {currentAQI != null
-                      ? <span className={`flex items-center gap-0.5 text-sm ${aqiLabel(currentAQI).color}`}><AirIcon />{currentAQI}</span>
-                      : <span />}
-                  </>
+                    <span className="flex flex-1 items-center gap-3 px-3 py-1.5 bg-white text-slate-600 text-sm">
+                      <span className="flex items-center gap-0.5"><ThermometerIcon />{Math.round(currentTemp)}°F</span>
+                      {currentAQI != null && (
+                        <span className={`flex items-center gap-0.5 ${aqiLabel(currentAQI).color}`}><AirIcon />{currentAQI}</span>
+                      )}
+                    </span>
+                  </div>
                 )}
-                <button onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')} aria-label="Show overnight temperature chart" className="flex items-center justify-end gap-1 text-slate-600 text-sm hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"><MoonIcon />Tonight</button>
-                <button onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')} aria-label={`Tonight's low: ${Math.round(overnightLow)}°F — show chart`} className="flex items-center gap-0.5 text-slate-600 text-sm hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded">
-                  <ThermometerIcon />{Math.round(overnightLow)}°F
-                </button>
-                {forecastAQI != null
-                  ? <button onClick={() => setShowChart(v => v === 'aqi' ? null : 'aqi')} aria-label={`Tonight's air quality: AQI ${forecastAQI} — show chart`} className={`flex items-center gap-0.5 text-sm ${aqiLabel(forecastAQI).color} hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded`}><AirIcon />{forecastAQI}</button>
-                  : <span />}
+                <div className={`flex items-stretch rounded-full overflow-hidden border transition-colors ${showChart ? 'border-sky-400 ring-1 ring-sky-400' : 'border-slate-200'}`}>
+                  <button
+                    onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')}
+                    aria-label="Show overnight temperature chart"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 text-white text-sm hover:bg-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                  >
+                    <MoonIcon />Tonight
+                  </button>
+                  <div className="flex flex-1 items-center gap-3 px-3 py-1.5 bg-white text-slate-600 text-sm">
+                    <button
+                      onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')}
+                      aria-label={`Tonight's low: ${Math.round(overnightLow)}°F — show chart`}
+                      className="flex items-center gap-0.5 hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+                    >
+                      <ThermometerIcon />{Math.round(overnightLow)}°F
+                    </button>
+                    {forecastAQI != null && (
+                      <button
+                        onClick={() => setShowChart(v => v === 'aqi' ? null : 'aqi')}
+                        aria-label={`Tonight's air quality: AQI ${forecastAQI} — show chart`}
+                        className={`flex items-center gap-0.5 hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded ${aqiLabel(forecastAQI).color}`}
+                      >
+                        <AirIcon />{forecastAQI}
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
           </div>
