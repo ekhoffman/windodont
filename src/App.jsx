@@ -446,10 +446,10 @@ export default function App() {
             )}
 
             {!loading && !error && decision && overnightLow != null && (
-              <div className="mt-3 flex flex-col gap-1.5 w-full">
+              <div className="mt-3 grid w-fit gap-1.5">
                 {currentTemp != null && (
                   <div className="flex items-stretch rounded-full overflow-hidden border border-slate-200">
-                    <span className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 text-white text-sm">
+                    <span className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-500 text-white text-sm">
                       <ClockIcon />Now
                     </span>
                     <span className="flex flex-1 items-center gap-3 px-3 py-1.5 bg-white text-slate-600 text-sm">
@@ -464,7 +464,7 @@ export default function App() {
                   <button
                     onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')}
                     aria-label="Show overnight temperature chart"
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 text-white text-sm hover:bg-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-500 text-white text-sm hover:bg-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                   >
                     <MoonIcon />Tonight
                   </button>
