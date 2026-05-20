@@ -189,13 +189,9 @@ export default function App() {
   }, [showChart])
 
   function closeChart() {
-    if (window.innerWidth < 640 && window.scrollY > 0) {
-      setChartClosing(true)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      setTimeout(() => { setChartClosing(false); setShowChart(null) }, 600)
-    } else {
-      setShowChart(null)
-    }
+    if (window.innerWidth < 640 && window.scrollY > 0) window.scrollTo(0, 0)
+    setChartClosing(true)
+    setTimeout(() => { setChartClosing(false); setShowChart(null) }, 300)
   }
 
   useEffect(() => {
