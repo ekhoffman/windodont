@@ -180,9 +180,22 @@ export default function App() {
     document.getElementById('favicon').href = FAVICON[state]
   }, [decision])
 
+  useEffect(() => {
+    if (showChartInitRef.current) { showChartInitRef.current = false; return }
+    if (window.innerWidth >= 640) return
+    if (showChart) {
+      setTimeout(() => chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 300)
+    }
+  }, [showChart])
+
   function closeChart() {
-    setChartClosing(true)
-    setTimeout(() => { setChartClosing(false); setShowChart(null) }, 300)
+    if (window.innerWidth < 640 && window.scrollY > 0) {
+      setChartClosing(true)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      setTimeout(() => { setChartClosing(false); setShowChart(null) }, 600)
+    } else {
+      setShowChart(null)
+    }
   }
 
   useEffect(() => {
@@ -236,7 +249,7 @@ export default function App() {
   return (
     <>
     <div ref={topRef} />
-    <div className={`min-h-screen bg-gray-50 flex flex-col items-center px-4 pt-8 ${(showChart || chartClosing) && !isEditing ? 'pb-52' : 'pb-4'}`}>
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center px-4 pt-8 pb-4">
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} triggerRef={settingsTriggerRef} />
 
       {import.meta.env.DEV && location && (
@@ -496,10 +509,8 @@ export default function App() {
         const chartHours = showChart === 'temp' ? overnightTempHours : overnightAQIHours
         if (!chartHours?.length) return null
         return (
-          <div className={`fixed bottom-0 inset-x-0 z-20 flex justify-center chart-panel ${chartClosing ? 'chart-panel-exit' : 'chart-panel-enter'}`}>
-            <div ref={chartRef} className="w-full max-w-sm bg-gray-50 shadow-[0_-2px_12px_rgba(0,0,0,0.08)]">
-              <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? setShowChart : null} onClose={closeChart} />
-            </div>
+          <div ref={chartRef} className={`w-full max-w-sm mt-2 transition-opacity duration-200 ${chartClosing ? 'opacity-0 pointer-events-none' : ''}`}>
+            <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? setShowChart : null} onClose={closeChart} />
           </div>
         )
       })()}
