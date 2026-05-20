@@ -77,6 +77,7 @@ export default function App() {
   const [overnightTempHours, setOvernightTempHours] = useState(initialCache?.overnightTempHours   ?? null)
   const [overnightAQIHours, setOvernightAQIHours]   = useState(initialCache?.overnightAQIHours    ?? null)
   const [showChart, setShowChart] = useState(null)
+  const [chartClosing, setChartClosing] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [isEditing, setIsEditing] = useState(false)
@@ -183,14 +184,15 @@ export default function App() {
     if (showChartInitRef.current) { showChartInitRef.current = false; return }
     if (window.innerWidth >= 640) return
     if (showChart) {
-      requestAnimationFrame(() => chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }))
+      setTimeout(() => chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 300)
     }
   }, [showChart])
 
   function closeChart() {
-    if (window.innerWidth < 640 && window.scrollY > 10) {
+    if (window.innerWidth < 640 && window.scrollY > 0) {
+      setChartClosing(true)
       window.scrollTo({ top: 0, behavior: 'smooth' })
-      setTimeout(() => setShowChart(null), 400)
+      setTimeout(() => { setChartClosing(false); setShowChart(null) }, 600)
     } else {
       setShowChart(null)
     }
@@ -503,11 +505,11 @@ export default function App() {
 
       </div>
 
-      {showChart && !isEditing && (() => {
+      {(showChart || chartClosing) && !isEditing && (() => {
         const chartHours = showChart === 'temp' ? overnightTempHours : overnightAQIHours
         if (!chartHours?.length) return null
         return (
-          <div ref={chartRef} className="w-full max-w-sm mt-2">
+          <div ref={chartRef} className={`w-full max-w-sm mt-2 transition-opacity duration-200 ${chartClosing ? 'opacity-0 pointer-events-none' : ''}`}>
             <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? setShowChart : null} onClose={closeChart} />
           </div>
         )
