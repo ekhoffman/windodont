@@ -180,17 +180,19 @@ export default function App() {
   useEffect(() => {
     if (showChartInitRef.current) { showChartInitRef.current = false; return }
     if (window.innerWidth >= 640) return
-    if (!showChart) {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    } else if (chartRef.current) {
-      chartRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    }
+    requestAnimationFrame(() => {
+      if (!showChart) {
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else {
+        chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    })
   }, [showChart])
 
   useEffect(() => {
     if (isEditingInitRef.current) { isEditingInitRef.current = false; return }
     if (window.innerWidth >= 640) return
-    if (!isEditing) window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (!isEditing) requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }))
   }, [isEditing])
 
   function resetWeatherState() {
