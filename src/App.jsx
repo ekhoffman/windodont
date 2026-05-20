@@ -91,6 +91,7 @@ export default function App() {
   const settingsTriggerRef = useRef(null)
   const chartRef = useRef(null)
   const titleRef = useRef(null)
+  const topRef = useRef(null)
   const showChartInitRef = useRef(true)
   const isEditingInitRef = useRef(true)
 
@@ -183,7 +184,7 @@ export default function App() {
     if (window.innerWidth >= 640) return
     requestAnimationFrame(() => {
       if (!showChart) {
-        titleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       } else {
         chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }
@@ -193,7 +194,7 @@ export default function App() {
   useEffect(() => {
     if (isEditingInitRef.current) { isEditingInitRef.current = false; return }
     if (window.innerWidth >= 640) return
-    if (!isEditing) requestAnimationFrame(() => titleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    if (!isEditing) requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }, [isEditing])
 
   function resetWeatherState() {
@@ -239,7 +240,7 @@ export default function App() {
   const triggerCls = 'text-sky-500 hover:text-sky-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded'
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center px-4 pt-8 pb-4">
+    <div ref={topRef} className="min-h-screen bg-gray-50 flex flex-col items-center px-4 pt-8 pb-4">
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} triggerRef={settingsTriggerRef} />
 
       {import.meta.env.DEV && location && (
