@@ -184,6 +184,11 @@ export default function App() {
     }
   }, [showChart])
 
+  useEffect(() => {
+    if (window.innerWidth >= 640) return
+    if (!isEditing) window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [isEditing])
+
   function resetWeatherState() {
     setDecision(null)
     setReason(null)

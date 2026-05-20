@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { geocode, fetchSuggestions } from '../lib/api.js'
 
 function filterSuggestions(results, query) {
@@ -15,6 +15,15 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const inputRef = useRef(null)
+
+  useEffect(() => {
+    if (window.innerWidth >= 640) return
+    const t = setTimeout(() => {
+      inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 350)
+    return () => clearTimeout(t)
+  }, [])
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -93,6 +102,7 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
       <div className="relative w-full">
         <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
           <input
+            ref={inputRef}
             id="location-input"
             type="text"
             role="combobox"
