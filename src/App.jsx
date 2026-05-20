@@ -240,7 +240,9 @@ export default function App() {
   const triggerCls = 'text-sky-500 hover:text-sky-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded'
 
   return (
-    <div ref={topRef} className="min-h-screen bg-gray-50 flex flex-col items-center px-4 pt-8 pb-4">
+    <>
+    <div ref={topRef} />
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center px-4 pt-8 pb-4">
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} triggerRef={settingsTriggerRef} />
 
       {import.meta.env.DEV && location && (
@@ -529,6 +531,7 @@ export default function App() {
       </div>
 
     </div>
+    </>
   )
 }
 
