@@ -1,0 +1,21 @@
+{
+  "name": "Windo or Windon't?",
+  "short_name": "Windodont",
+  "description": "Should you open your windows tonight?",
+  "start_url": "/",
+  "display": "browser",
+  "theme_color": "#f8fafc",
+  "background_color": "#f8fafc",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
