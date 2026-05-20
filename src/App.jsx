@@ -182,12 +182,19 @@ export default function App() {
   useEffect(() => {
     if (showChartInitRef.current) { showChartInitRef.current = false; return }
     if (window.innerWidth >= 640) return
-    if (!showChart) {
-      setTimeout(() => window.scrollTo(0, 0), 50)
-    } else {
-      requestAnimationFrame(() => chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    if (showChart) {
+      requestAnimationFrame(() => chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }))
     }
   }, [showChart])
+
+  function closeChart() {
+    if (window.innerWidth < 640 && window.scrollY > 10) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      setTimeout(() => setShowChart(null), 400)
+    } else {
+      setShowChart(null)
+    }
+  }
 
   useEffect(() => {
     if (isEditingInitRef.current) { isEditingInitRef.current = false; return }
@@ -464,7 +471,7 @@ export default function App() {
                   </>
                 )}
                 <button
-                  onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')}
+                  onClick={() => showChart === 'temp' ? closeChart() : setShowChart('temp')}
                   aria-label="Show overnight temperature chart"
                   className={`flex items-center gap-1.5 px-2 py-0.5 bg-slate-500 text-white rounded-l-full border border-r-0 hover:bg-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${showChart ? 'border-sky-400' : 'border-slate-200'}`}
                 >
@@ -472,7 +479,7 @@ export default function App() {
                 </button>
                 <div className={`flex items-center gap-3 px-2 py-0.5 bg-gray-50 text-slate-600 rounded-r-full border border-l-0 transition-colors ${showChart ? 'border-sky-400' : 'border-slate-200'}`}>
                   <button
-                    onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')}
+                    onClick={() => showChart === 'temp' ? closeChart() : setShowChart('temp')}
                     aria-label={`Tonight's low: ${Math.round(overnightLow)}°F — show chart`}
                     className="flex items-center gap-0.5 hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                   >
@@ -480,7 +487,7 @@ export default function App() {
                   </button>
                   {forecastAQI != null && (
                     <button
-                      onClick={() => setShowChart(v => v === 'aqi' ? null : 'aqi')}
+                      onClick={() => showChart === 'aqi' ? closeChart() : setShowChart('aqi')}
                       aria-label={`Tonight's air quality: AQI ${forecastAQI} — show chart`}
                       className={`flex items-center gap-0.5 hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded ${aqiLabel(forecastAQI).color}`}
                     >
@@ -501,7 +508,7 @@ export default function App() {
         if (!chartHours?.length) return null
         return (
           <div ref={chartRef} className="w-full max-w-sm mt-2">
-            <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? setShowChart : null} onClose={() => setShowChart(null)} />
+            <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? setShowChart : null} onClose={closeChart} />
           </div>
         )
       })()}
