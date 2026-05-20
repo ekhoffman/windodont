@@ -183,7 +183,7 @@ export default function App() {
     if (showChartInitRef.current) { showChartInitRef.current = false; return }
     if (window.innerWidth >= 640) return
     if (!showChart) {
-      setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50)
+      setTimeout(() => window.scrollTo(0, 0), 50)
     } else {
       requestAnimationFrame(() => chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
     }
@@ -192,7 +192,7 @@ export default function App() {
   useEffect(() => {
     if (isEditingInitRef.current) { isEditingInitRef.current = false; return }
     if (window.innerWidth >= 640) return
-    if (!isEditing) setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50)
+    if (!isEditing) setTimeout(() => window.scrollTo(0, 0), 50)
   }, [isEditing])
 
   function resetWeatherState() {
