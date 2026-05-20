@@ -1,6 +1,6 @@
 {
   "name": "windodont",
-  "version": "1.5.6",
+  "version": "1.6.0",
   "description": "Windo or windon't? A simple app considering all the factors for optimal overnight air.",
   "scripts": {
     "dev": "vite",

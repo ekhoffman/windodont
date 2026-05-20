@@ -255,17 +255,19 @@ export default function App() {
       <div className="flex flex-col items-center gap-2 w-full max-w-xs">
 
         {/* Title — always visible */}
-        <div className="relative w-full flex items-center justify-center">
-          <h1 ref={titleRef} className="font-display text-2xl text-slate-700 tracking-tight">Windo or Windon't?</h1>
-          <button
-            ref={settingsTriggerRef}
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Open settings"
-            aria-expanded={settingsOpen}
-            className="absolute right-0 p-1 text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
-          >
-            <SlidersIcon />
-          </button>
+        <div className="w-full flex items-center justify-center">
+          <div className="relative flex items-center">
+            <h1 ref={titleRef} className="font-display text-2xl text-slate-700 tracking-tight">Windo or Windon't?</h1>
+            <button
+              ref={settingsTriggerRef}
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Open settings"
+              aria-expanded={settingsOpen}
+              className="absolute left-full ml-1.5 p-1 text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+            >
+              <SlidersIcon />
+            </button>
+          </div>
         </div>
 
         {/* Illustration — always visible, cross-fades between states */}
@@ -291,7 +293,7 @@ export default function App() {
             )}
           </div>
           {showDetail && (
-          <div role="region" aria-label="Why?" className="w-full h-24 mt-2 border border-slate-200 rounded-lg relative">
+          <div role="region" aria-label="Why?" className="w-full h-24 mt-3 border border-slate-200 rounded-lg relative">
               {isYes && (
                 <button
                   onClick={() => { setShowDetail(false); setShowNumbers(null) }}
@@ -446,46 +448,44 @@ export default function App() {
             )}
 
             {!loading && !error && decision && overnightLow != null && (
-              <div className="mt-3 grid w-fit gap-1.5">
+              <div className="mt-3 grid grid-cols-[auto_auto] gap-y-1 w-fit text-sm">
                 {currentTemp != null && (
-                  <div className="flex items-stretch rounded-full overflow-hidden border border-slate-200">
-                    <span className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-500 text-white text-sm">
+                  <>
+                    <span className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-500 text-white rounded-l-full border border-r-0 border-slate-200">
                       <ClockIcon />Now
                     </span>
-                    <span className="flex flex-1 items-center gap-3 px-3 py-1.5 bg-white text-slate-600 text-sm">
+                    <span className="flex items-center gap-3 px-2 py-0.5 bg-gray-50 text-slate-600 rounded-r-full border border-l-0 border-slate-200">
                       <span className="flex items-center gap-0.5"><ThermometerIcon />{Math.round(currentTemp)}°F</span>
                       {currentAQI != null && (
                         <span className={`flex items-center gap-0.5 ${aqiLabel(currentAQI).color}`}><AirIcon />{currentAQI}</span>
                       )}
                     </span>
-                  </div>
+                  </>
                 )}
-                <div className={`flex items-stretch rounded-full overflow-hidden border transition-colors ${showChart ? 'border-sky-400 ring-1 ring-sky-400' : 'border-slate-200'}`}>
+                <button
+                  onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')}
+                  aria-label="Show overnight temperature chart"
+                  className={`flex items-center gap-1.5 px-2 py-0.5 bg-slate-500 text-white rounded-l-full border border-r-0 hover:bg-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${showChart ? 'border-sky-400' : 'border-slate-200'}`}
+                >
+                  <MoonIcon />Tonight
+                </button>
+                <div className={`flex items-center gap-3 px-2 py-0.5 bg-gray-50 text-slate-600 rounded-r-full border border-l-0 transition-colors ${showChart ? 'border-sky-400' : 'border-slate-200'}`}>
                   <button
                     onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')}
-                    aria-label="Show overnight temperature chart"
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-500 text-white text-sm hover:bg-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                    aria-label={`Tonight's low: ${Math.round(overnightLow)}°F — show chart`}
+                    className="flex items-center gap-0.5 hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                   >
-                    <MoonIcon />Tonight
+                    <ThermometerIcon />{Math.round(overnightLow)}°F
                   </button>
-                  <div className="flex flex-1 items-center gap-3 px-3 py-1.5 bg-white text-slate-600 text-sm">
+                  {forecastAQI != null && (
                     <button
-                      onClick={() => setShowChart(v => v === 'temp' ? null : 'temp')}
-                      aria-label={`Tonight's low: ${Math.round(overnightLow)}°F — show chart`}
-                      className="flex items-center gap-0.5 hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+                      onClick={() => setShowChart(v => v === 'aqi' ? null : 'aqi')}
+                      aria-label={`Tonight's air quality: AQI ${forecastAQI} — show chart`}
+                      className={`flex items-center gap-0.5 hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded ${aqiLabel(forecastAQI).color}`}
                     >
-                      <ThermometerIcon />{Math.round(overnightLow)}°F
+                      <AirIcon />{forecastAQI}
                     </button>
-                    {forecastAQI != null && (
-                      <button
-                        onClick={() => setShowChart(v => v === 'aqi' ? null : 'aqi')}
-                        aria-label={`Tonight's air quality: AQI ${forecastAQI} — show chart`}
-                        className={`flex items-center gap-0.5 hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded ${aqiLabel(forecastAQI).color}`}
-                      >
-                        <AirIcon />{forecastAQI}
-                      </button>
-                    )}
-                  </div>
+                  )}
                 </div>
               </div>
             )}
@@ -505,8 +505,8 @@ export default function App() {
         )
       })()}
 
-      <div className={`flex items-center gap-3 text-xs text-slate-400 ${showChart && !isEditing ? 'mt-6' : 'mt-2'}`}>
-        <span className="shrink-0">Powered by</span>
+      <div className="flex flex-col items-center gap-1 text-xs text-slate-400 mt-6">
+        <span>Powered by</span>
         <div className="grid grid-cols-2 gap-1">
           <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer"
             className="border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
