@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 const HOUR_LABEL = {
   22: '10p', 23: '11p',
@@ -36,6 +36,13 @@ function CloseIcon() {
 
 export default function OvernightChart({ type, hours, onSwitch, onClose }) {
   const [hoveredHour, setHoveredHour] = useState(null)
+  const [selectedHour, setSelectedHour] = useState(null)
+
+  useEffect(() => {
+    setHoveredHour(null)
+    setSelectedHour(null)
+  }, [type])
+
   if (!hours?.length) return null
 
   const values = hours.map(h => type === 'temp' ? h.temp : h.aqi)
@@ -108,7 +115,7 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
         <svg
           viewBox={`-6 -10 ${CHART_W + 12} ${CHART_H + LABEL_H + 12}`}
           width="100%"
-          style={{ display: 'block', marginBottom: '6px', cursor: 'default' }}
+          style={{ display: 'block', marginBottom: '6px', cursor: 'pointer', touchAction: 'manipulation' }}
           aria-hidden="true"
         >
           {hours.map((h, i) => {
@@ -118,19 +125,26 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
             const y = CHART_H - bh
             const highlight = worstHours.has(h.hour)
             const hovered = hoveredHour === h.hour
+            const selected = selectedHour === h.hour
+            const showValue = highlight || hovered || selected
             const label = HOUR_LABEL[h.hour] ?? String(h.hour)
             const displayValue = type === 'temp' ? `${value}°` : String(value)
             const color = type === 'temp' ? '#38bdf8' : aqiStyle(value).bar
             return (
-              <g key={h.hour} onPointerEnter={() => setHoveredHour(h.hour)} onPointerLeave={() => setHoveredHour(null)}>
+              <g
+                key={h.hour}
+                onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHoveredHour(h.hour) }}
+                onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHoveredHour(null) }}
+                onClick={() => setSelectedHour(prev => prev === h.hour ? null : h.hour)}
+              >
                 {/* transparent hit area covering full column height for easy hover */}
                 <rect x={x} y={0} width={barW} height={CHART_H} fill="transparent" />
                 <rect
                   x={x} y={y} width={barW} height={bh}
-                  fill={highlight ? color : hovered ? '#cbd5e1' : dimColor}
+                  fill={highlight ? color : (hovered || selected) ? '#cbd5e1' : dimColor}
                   rx="1"
                 />
-                {(highlight || hovered) && (
+                {showValue && (
                   <text
                     x={x + barW / 2}
                     y={y - 2}

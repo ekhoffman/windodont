@@ -106,7 +106,7 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
             autoFocus
             onFocus={(e) => e.target.select()}
             onKeyDown={handleKeyDown}
-            className="flex-1 bg-transparent text-slate-500 text-sm placeholder-slate-300 border-b border-slate-200 focus:outline-none focus:border-slate-400 py-1 disabled:opacity-50"
+            className="flex-1 bg-transparent text-slate-500 text-[16px] placeholder-slate-300 border-b border-slate-200 focus:outline-none focus:border-slate-400 py-1 disabled:opacity-50"
           />
           <button
             type="submit"

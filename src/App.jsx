@@ -89,6 +89,7 @@ export default function App() {
   const detailTimerRef = useRef(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsTriggerRef = useRef(null)
+  const chartRef = useRef(null)
 
   useEffect(() => {
     if (!location) return
@@ -173,6 +174,15 @@ export default function App() {
     const state = decision === 'yes' ? 'yes' : decision === 'no' ? 'no' : 'idle'
     document.getElementById('favicon').href = FAVICON[state]
   }, [decision])
+
+  useEffect(() => {
+    if (window.innerWidth >= 640) return
+    if (!showChart) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (chartRef.current) {
+      chartRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+  }, [showChart])
 
   function resetWeatherState() {
     setDecision(null)
@@ -269,17 +279,17 @@ export default function App() {
             )}
           </div>
           {showDetail && (
-          <div role="region" aria-label="Why?" className="w-full h-24 mt-2 border border-slate-200 rounded-lg flex flex-col">
-              <div className="flex justify-end px-1.5 pt-1.5 shrink-0">
+          <div role="region" aria-label="Why?" className="w-full h-24 mt-2 border border-slate-200 rounded-lg relative">
+              {isYes && (
                 <button
                   onClick={() => { setShowDetail(false); setShowNumbers(null) }}
                   aria-label="Close explanation"
-                  className="text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+                  className="absolute top-1.5 right-1.5 z-10 text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                 >
                   <CloseIcon />
                 </button>
-              </div>
-              <div className="flex-1 relative px-2">
+              )}
+              <div className="absolute inset-0">
 
               {/* Prose layer */}
               <div className={`absolute inset-0 flex flex-col items-center justify-center gap-2 transition-all duration-300 ${!showDetail || showNumbers != null ? 'opacity-0 translate-y-1 pointer-events-none' : 'opacity-100 translate-y-0'}`}>
@@ -390,13 +400,15 @@ export default function App() {
 
           {/* Display layer */}
           <div className={`absolute inset-0 flex flex-col items-center justify-start transition-opacity duration-300 ${location && !isEditing ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
-            <div className="flex items-center justify-center gap-1 mt-1">
-              <LocationPinIcon />
+            <div className="relative flex items-center mt-1">
+              <span className="absolute right-full mr-1 flex items-center text-slate-600">
+                <LocationPinIcon />
+              </span>
               <p className="text-slate-700 text-base">{location?.name}</p>
               <button
                 onClick={() => { setIsEditing(true); setShowDetail(false); setShowNumbers(null); setShowChart(null) }}
                 aria-label="Change location"
-                className="text-slate-300 hover:text-slate-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+                className="absolute left-full ml-1 text-slate-300 hover:text-slate-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
               >
                 <PencilIcon />
               </button>
@@ -452,7 +464,7 @@ export default function App() {
         const chartHours = showChart === 'temp' ? overnightTempHours : overnightAQIHours
         if (!chartHours?.length) return null
         return (
-          <div className="w-full max-w-sm mt-2">
+          <div ref={chartRef} className="w-full max-w-sm mt-2">
             <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? setShowChart : null} onClose={() => setShowChart(null)} />
           </div>
         )

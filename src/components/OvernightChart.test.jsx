@@ -127,35 +127,78 @@ describe('OvernightChart', () => {
     })
   })
 
-  describe('pointer interaction', () => {
-    it('onPointerEnter on a non-highlighted bar shows its value label', () => {
+  describe('pointer interaction (mouse)', () => {
+    it('onPointerEnter from mouse shows value label on a non-highlighted bar', () => {
       const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
-      // hour 22 (index 0) is warmest — not in coldest-4, no value text at rest
       const groups = container.querySelectorAll('svg g')
       const textsBefore = Array.from(container.querySelectorAll('text')).map(el => el.textContent)
       expect(textsBefore).not.toContain('65°')
 
-      fireEvent.pointerEnter(groups[0])
+      fireEvent.pointerEnter(groups[0], { pointerType: 'mouse' })
       const textsAfter = Array.from(container.querySelectorAll('text')).map(el => el.textContent)
       expect(textsAfter).toContain('65°')
     })
 
-    it('onPointerLeave removes the value label from a non-highlighted bar', () => {
+    it('onPointerLeave from mouse removes the value label', () => {
       const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
       const groups = container.querySelectorAll('svg g')
-      fireEvent.pointerEnter(groups[0])
-      fireEvent.pointerLeave(groups[0])
+      fireEvent.pointerEnter(groups[0], { pointerType: 'mouse' })
+      fireEvent.pointerLeave(groups[0], { pointerType: 'mouse' })
+      const texts = Array.from(container.querySelectorAll('text')).map(el => el.textContent)
+      expect(texts).not.toContain('65°')
+    })
+
+    it('touch pointerEnter does not show value label (click handles touch)', () => {
+      const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
+      const groups = container.querySelectorAll('svg g')
+      fireEvent.pointerEnter(groups[0], { pointerType: 'touch' })
       const texts = Array.from(container.querySelectorAll('text')).map(el => el.textContent)
       expect(texts).not.toContain('65°')
     })
 
     it('onPointerEnter on an already-highlighted bar does not duplicate its value label', () => {
       const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
-      // hour 0 (index 2) is coldest — already highlighted, already shows '55°'
       const groups = container.querySelectorAll('svg g')
-      fireEvent.pointerEnter(groups[2])
+      fireEvent.pointerEnter(groups[2], { pointerType: 'mouse' })
       const matches = Array.from(container.querySelectorAll('text')).filter(el => el.textContent === '55°')
       expect(matches).toHaveLength(1)
+    })
+  })
+
+  describe('click/tap interaction', () => {
+    it('clicking a non-highlighted bar shows its value label (sticky)', () => {
+      const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
+      const groups = container.querySelectorAll('svg g')
+      expect(Array.from(container.querySelectorAll('text')).map(el => el.textContent)).not.toContain('65°')
+
+      fireEvent.click(groups[0])
+      expect(Array.from(container.querySelectorAll('text')).map(el => el.textContent)).toContain('65°')
+    })
+
+    it('clicking the same bar again dismisses the label', () => {
+      const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
+      const groups = container.querySelectorAll('svg g')
+      fireEvent.click(groups[0])
+      fireEvent.click(groups[0])
+      expect(Array.from(container.querySelectorAll('text')).map(el => el.textContent)).not.toContain('65°')
+    })
+
+    it('clicking a different bar moves the label', () => {
+      const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
+      const groups = container.querySelectorAll('svg g')
+      fireEvent.click(groups[0])  // select hour 22 (65°)
+      fireEvent.click(groups[1])  // select hour 23 (62°) instead
+      const texts = Array.from(container.querySelectorAll('text')).map(el => el.textContent)
+      expect(texts).toContain('62°')
+      expect(texts).not.toContain('65°')
+    })
+
+    it('label persists after pointer leaves when bar is selected', () => {
+      const { container } = render(<OvernightChart type="temp" hours={TEMP_HOURS} onClose={vi.fn()} />)
+      const groups = container.querySelectorAll('svg g')
+      fireEvent.click(groups[0])
+      fireEvent.pointerLeave(groups[0], { pointerType: 'mouse' })
+      expect(Array.from(container.querySelectorAll('text')).map(el => el.textContent)).toContain('65°')
     })
   })
 
