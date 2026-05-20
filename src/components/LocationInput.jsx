@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { geocode, fetchSuggestions } from '../lib/api.js'
 
 function filterSuggestions(results, query) {
@@ -15,15 +15,6 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
-  const inputRef = useRef(null)
-
-  useEffect(() => {
-    if (window.innerWidth >= 640) return
-    const t = setTimeout(() => {
-      inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }, 350)
-    return () => clearTimeout(t)
-  }, [])
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -102,7 +93,6 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
       <div className="relative w-full">
         <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
           <input
-            ref={inputRef}
             id="location-input"
             type="text"
             role="combobox"
@@ -114,7 +104,13 @@ export default function LocationInput({ onLocation, initialValue = '', onCancel 
             placeholder="City, State or zip code"
             disabled={loading}
             autoFocus
-            onFocus={(e) => e.target.select()}
+            onFocus={(e) => {
+              e.target.select()
+              if (window.innerWidth < 640) {
+                const el = e.target
+                setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350)
+              }
+            }}
             onKeyDown={handleKeyDown}
             className="flex-1 bg-transparent text-slate-500 text-[16px] placeholder-slate-300 border-b border-slate-200 focus:outline-none focus:border-slate-400 py-1 disabled:opacity-50"
           />

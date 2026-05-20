@@ -90,6 +90,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsTriggerRef = useRef(null)
   const chartRef = useRef(null)
+  const showChartInitRef = useRef(true)
+  const isEditingInitRef = useRef(true)
 
   useEffect(() => {
     if (!location) return
@@ -176,6 +178,7 @@ export default function App() {
   }, [decision])
 
   useEffect(() => {
+    if (showChartInitRef.current) { showChartInitRef.current = false; return }
     if (window.innerWidth >= 640) return
     if (!showChart) {
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -185,6 +188,7 @@ export default function App() {
   }, [showChart])
 
   useEffect(() => {
+    if (isEditingInitRef.current) { isEditingInitRef.current = false; return }
     if (window.innerWidth >= 640) return
     if (!isEditing) window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [isEditing])
