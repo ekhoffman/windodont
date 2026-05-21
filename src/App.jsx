@@ -512,7 +512,7 @@ export default function App() {
         const chartHours = showChart === 'temp' ? overnightTempHours : overnightAQIHours
         if (!chartHours?.length) return null
         return (
-          <div ref={chartRef} className={`w-full max-w-sm mt-2 transition-opacity duration-200 ${chartClosing ? 'opacity-0 pointer-events-none' : ''}`}>
+          <div ref={chartRef} style={{ marginTop: 'max(0.5rem, calc(100vh - 36rem))' }} className={`w-full max-w-sm transition-opacity duration-200 ${chartClosing ? 'opacity-0 pointer-events-none' : ''}`}>
             <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? setShowChart : null} onClose={closeChart} />
           </div>
         )
