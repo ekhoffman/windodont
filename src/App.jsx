@@ -184,7 +184,14 @@ export default function App() {
     if (showChartInitRef.current) { showChartInitRef.current = false; return }
     if (window.innerWidth >= 640) return
     if (showChart) {
-      setTimeout(() => chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 300)
+      setTimeout(() => {
+        const el = chartRef.current
+        if (!el) return
+        const bottom = el.getBoundingClientRect().bottom
+        if (bottom > window.innerHeight - 8) {
+          window.scrollTo(0, window.scrollY + bottom - window.innerHeight + 8)
+        }
+      }, 300)
     }
   }, [showChart])
 
