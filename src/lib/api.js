@@ -16,6 +16,45 @@ const US_STATE_ABBR = {
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search'
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const AQI_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
+const FIRMS_KEY = import.meta.env.VITE_FIRMS_KEY
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLon = (lon2 - lon1) * Math.PI / 180
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2
+  return R * 2 * Math.asin(Math.sqrt(a))
+}
+
+export async function fetchNearbyFires(latitude, longitude, radiusKm = 40) {
+  if (!FIRMS_KEY) return false
+  const pad = 0.4
+  const bbox = `${longitude - pad},${latitude - pad},${longitude + pad},${latitude + pad}`
+  const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${FIRMS_KEY}/VIIRS_SNPP_NRT/${bbox}/1`
+  try {
+    const res = await fetch(url)
+    if (!res.ok) return false
+    const csv = await res.text()
+    const lines = csv.trim().split('\n')
+    if (lines.length <= 1) return false
+    const headers = lines[0].split(',')
+    const latIdx = headers.indexOf('latitude')
+    const lonIdx = headers.indexOf('longitude')
+    const confIdx = headers.indexOf('confidence')
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',')
+      const conf = cols[confIdx]
+      if (conf === 'l' || conf === 'low') continue
+      const fireLat = parseFloat(cols[latIdx])
+      const fireLon = parseFloat(cols[lonIdx])
+      if (haversineKm(latitude, longitude, fireLat, fireLon) <= radiusKm) return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
 
 const PM25_BREAKPOINTS = [
   [0.0,   12.0,  0,   50],

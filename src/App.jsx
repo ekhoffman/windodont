@@ -3,7 +3,7 @@ import LocationInput from './components/LocationInput.jsx'
 import WindowIllustration from './components/WindowIllustration.jsx'
 import SettingsPanel, { SlidersIcon } from './components/SettingsPanel.jsx'
 import OvernightChart from './components/OvernightChart.jsx'
-import { fetchWeatherData, fetchAQI } from './lib/api.js'
+import { fetchWeatherData, fetchAQI, fetchNearbyFires } from './lib/api.js'
 import { decide, MIN_TEMP, MAX_TEMP, AQI_CAP, AQI_CAP_SCORCHING, SCORCHING_DAY_THRESHOLD, HOT_DAY_THRESHOLD, COOLING_GAP_MIN } from './lib/decision.js'
 
 const STORAGE_KEY = 'windont_location'
@@ -76,6 +76,7 @@ export default function App() {
   const [reasonKey, setReasonKey]                 = useState(initialCache?.reasonKey               ?? null)
   const [overnightTempHours, setOvernightTempHours] = useState(initialCache?.overnightTempHours   ?? null)
   const [overnightAQIHours, setOvernightAQIHours]   = useState(initialCache?.overnightAQIHours    ?? null)
+  const [nearbyFire, setNearbyFire] = useState(false)
   const [showChart, setShowChart] = useState(null)
   const [chartClosing, setChartClosing] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -101,6 +102,9 @@ export default function App() {
     let cancelled = false
     if (!decision) setLoading(true)
     setError(null)
+    fetchNearbyFires(location.latitude, location.longitude)
+      .then(hasFire => { if (!cancelled) setNearbyFire(hasFire) })
+
     Promise.all([
       fetchWeatherData(location.latitude, location.longitude),
       fetchAQI(location.latitude, location.longitude).catch(() => ({ currentAQI: null, forecastAQI: null })),
@@ -222,6 +226,7 @@ export default function App() {
     setForecastAQI(null)
     setOvernightTempHours(null)
     setOvernightAQIHours(null)
+    setNearbyFire(false)
   }
 
   function handleLocation(loc) {
@@ -241,6 +246,10 @@ export default function App() {
   }
 
   const isYes = decision === 'yes'
+  const fireWarning = nearbyFire
+  const aqiAnomaly = !nearbyFire
+    && currentAQI != null && forecastAQI != null
+    && currentAQI > AQI_CAP && forecastAQI < AQI_CAP
 
   function handleToggleDetail() {
     if (showDetail) { setShowDetail(false); setShowNumbers(null) }
@@ -409,6 +418,17 @@ export default function App() {
         )}
         </div>
         </div>
+
+        {fireWarning && !isEditing && (
+          <div className="w-full rounded-lg bg-orange-50 border border-orange-300 px-4 py-3 text-sm text-orange-900">
+            🔥 An active fire has been detected within 25 miles. Air quality may be worsening rapidly — consider keeping windows closed regardless of tonight's forecast.
+          </div>
+        )}
+        {aqiAnomaly && !isEditing && (
+          <div className="w-full rounded-lg bg-amber-50 border border-amber-300 px-4 py-3 text-sm text-amber-900">
+            ⚠️ Current air quality (AQI {currentAQI}) is worse than tonight's forecast. A nearby event may be affecting the air — check conditions before opening windows.
+          </div>
+        )}
 
         {/* Bottom section — fixed height, crossfades between edit and display so y-position never shifts */}
         <div className="w-full relative h-24">
