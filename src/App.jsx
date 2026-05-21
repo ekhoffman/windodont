@@ -189,9 +189,9 @@ export default function App() {
         if (!el) return
         const bottom = el.getBoundingClientRect().bottom
         if (bottom > window.innerHeight - 8) {
-          window.scrollTo(0, window.scrollY + bottom - window.innerHeight + 8)
+          window.scrollTo({ top: window.scrollY + bottom - window.innerHeight + 8, behavior: 'smooth' })
         }
-      }, 300)
+      }, 50)
     }
   }, [showChart])
 
