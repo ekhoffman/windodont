@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import posthog from 'posthog-js'
 import LocationInput from './components/LocationInput.jsx'
 import WindowIllustration from './components/WindowIllustration.jsx'
 import SettingsPanel, { SlidersIcon } from './components/SettingsPanel.jsx'
@@ -154,9 +155,19 @@ export default function App() {
           }))
         } catch { /* storage full — ignore */ }
         showTimerRef.current = setTimeout(() => {
+          posthog.capture('result_shown', {
+            result,
+            reason_key: rKey,
+            is_custom_settings: settings.minTemp !== MIN_TEMP || settings.maxTemp !== MAX_TEMP || settings.aqiCap !== AQI_CAP,
+            fire_warning: nearbyFire,
+            aqi_anomaly: !nearbyFire && cur != null && forecast != null && cur > settings.aqiCap && forecast < settings.aqiCap,
+          })
           setShowResult(true)
           if (result === 'no') {
-            detailTimerRef.current = setTimeout(() => setShowDetail(true), 350)
+            detailTimerRef.current = setTimeout(() => {
+              posthog.capture('detail_opened', { result, trigger: 'auto' })
+              setShowDetail(true)
+            }, 350)
           }
         }, 350)
       })
@@ -224,8 +235,25 @@ export default function App() {
   }, [settings])
 
   function handleSettingsChange(newSettings) {
+    const isReset = newSettings.minTemp === DEFAULT_SETTINGS.minTemp
+      && newSettings.maxTemp === DEFAULT_SETTINGS.maxTemp
+      && newSettings.aqiCap === DEFAULT_SETTINGS.aqiCap
+    if (isReset) {
+      posthog.capture('settings_reset')
+    } else {
+      for (const field of ['minTemp', 'maxTemp', 'aqiCap']) {
+        if (newSettings[field] !== settings[field]) {
+          posthog.capture('settings_changed', { field, value: newSettings[field] })
+        }
+      }
+    }
     setSettings(newSettings)
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(newSettings)) } catch {}
+  }
+
+  function openChart(type) {
+    posthog.capture('chart_opened', { type })
+    setShowChart(type)
   }
 
   function closeChart() {
@@ -282,7 +310,10 @@ export default function App() {
 
   function handleToggleDetail() {
     if (showDetail) { setShowDetail(false); setShowNumbers(null) }
-    else setShowDetail(true)
+    else {
+      posthog.capture('detail_opened', { result: decision, trigger: 'user' })
+      setShowDetail(true)
+    }
   }
 
   const triggerCls = 'text-sky-500 hover:text-sky-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded'
@@ -363,30 +394,30 @@ export default function App() {
                     <p className="text-sm text-slate-600 text-center">
                       {overnightLow != null && overnightLow < settings.minTemp && daytimeHigh != null && daytimeHigh > settings.maxTemp + 5
                         ? <>The overnight temperature is a{' '}
-                            <button onClick={() => setShowNumbers('temp')} aria-label="Show temperature details" className={triggerCls}>little cold</button>
+                            <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'temp', result: decision }); setShowNumbers('temp') }} aria-label="Show temperature details" className={triggerCls}>little cold</button>
                             , but today was{' '}
-                            <button onClick={() => setShowNumbers('temp')} aria-label="Show temperature details" className={triggerCls}>warm</button>
+                            <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'temp', result: decision }); setShowNumbers('temp') }} aria-label="Show temperature details" className={triggerCls}>warm</button>
                             {' '}so the fresh air will feel great.</>
                         : <>The overnight temperature looks{' '}
-                            <button onClick={() => setShowNumbers('temp')} aria-label="Show temperature details" className={triggerCls}>comfortable</button>.</>
+                            <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'temp', result: decision }); setShowNumbers('temp') }} aria-label="Show temperature details" className={triggerCls}>comfortable</button>.</>
                       }
                     </p>
                     <p className="text-sm text-slate-600 text-center">
                       {forecastAQI == null
                         ? "Air quality data is not currently available for your location."
                         : forecastAQI <= 50
-                          ? <>The air looks <button onClick={() => setShowNumbers('aqi')} aria-label="Show air quality details" className={triggerCls}>clean</button>.</>
-                          : <>Air quality is <button onClick={() => setShowNumbers('aqi')} aria-label="Show air quality details" className={triggerCls}>fine</button>.</>
+                          ? <>The air looks <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'aqi', result: decision }); setShowNumbers('aqi') }} aria-label="Show air quality details" className={triggerCls}>clean</button>.</>
+                          : <>Air quality is <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'aqi', result: decision }); setShowNumbers('aqi') }} aria-label="Show air quality details" className={triggerCls}>fine</button>.</>
                       }
                     </p>
                   </>
                 ) : (
                   <p className="text-sm text-slate-600 text-center px-2">
-                    {reasonKey === 'too_cold' && <>It's going to be <button onClick={() => setShowNumbers('reason')} aria-label="Show details" className={triggerCls}>too cold</button> tonight.</>}
-                    {reasonKey === 'too_warm' && <>It's going to be <button onClick={() => setShowNumbers('reason')} aria-label="Show details" className={triggerCls}>too warm</button> tonight.</>}
-                    {reasonKey === 'no_cooling' && <>It won't <button onClick={() => setShowNumbers('reason')} aria-label="Show details" className={triggerCls}>cool down enough</button> from today's heat.</>}
-                    {reasonKey === 'aqi' && <>The air quality is <button onClick={() => setShowNumbers('reason')} aria-label="Show details" className={triggerCls}>too bad</button> tonight.</>}
-                    {reasonKey === 'aqi_scorching' && <>Even with today's heat, the air quality is <button onClick={() => setShowNumbers('reason')} aria-label="Show details" className={triggerCls}>too bad</button>.</>}
+                    {reasonKey === 'too_cold' && <>It's going to be <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'reason', result: decision }); setShowNumbers('reason') }} aria-label="Show details" className={triggerCls}>too cold</button> tonight.</>}
+                    {reasonKey === 'too_warm' && <>It's going to be <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'reason', result: decision }); setShowNumbers('reason') }} aria-label="Show details" className={triggerCls}>too warm</button> tonight.</>}
+                    {reasonKey === 'no_cooling' && <>It won't <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'reason', result: decision }); setShowNumbers('reason') }} aria-label="Show details" className={triggerCls}>cool down enough</button> from today's heat.</>}
+                    {reasonKey === 'aqi' && <>The air quality is <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'reason', result: decision }); setShowNumbers('reason') }} aria-label="Show details" className={triggerCls}>too bad</button> tonight.</>}
+                    {reasonKey === 'aqi_scorching' && <>Even with today's heat, the air quality is <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'reason', result: decision }); setShowNumbers('reason') }} aria-label="Show details" className={triggerCls}>too bad</button>.</>}
                   </p>
                 )}
               </div>
@@ -526,7 +557,7 @@ export default function App() {
                   </>
                 )}
                 <button
-                  onClick={() => showChart === 'temp' ? closeChart() : setShowChart('temp')}
+                  onClick={() => showChart === 'temp' ? closeChart() : openChart('temp')}
                   aria-label="Show overnight temperature chart"
                   className={`flex items-center gap-1.5 px-2 py-0.5 bg-slate-500 text-white rounded-l-full border border-r-0 hover:bg-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${showChart ? 'border-sky-400' : 'border-slate-200'}`}
                 >
@@ -534,7 +565,7 @@ export default function App() {
                 </button>
                 <div className={`flex items-center gap-3 px-2 py-0.5 bg-gray-50 text-slate-600 rounded-r-full border border-l-0 transition-colors ${showChart ? 'border-sky-400' : 'border-slate-200'}`}>
                   <button
-                    onClick={() => showChart === 'temp' ? closeChart() : setShowChart('temp')}
+                    onClick={() => showChart === 'temp' ? closeChart() : openChart('temp')}
                     aria-label={`Tonight's low: ${Math.round(overnightLow)}°F — show chart`}
                     className="flex items-center gap-0.5 hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                   >
@@ -542,7 +573,7 @@ export default function App() {
                   </button>
                   {forecastAQI != null && (
                     <button
-                      onClick={() => showChart === 'aqi' ? closeChart() : setShowChart('aqi')}
+                      onClick={() => showChart === 'aqi' ? closeChart() : openChart('aqi')}
                       aria-label={`Tonight's air quality: AQI ${forecastAQI} — show chart`}
                       className={`flex items-center gap-0.5 hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded ${aqiLabel(forecastAQI).color}`}
                     >
@@ -563,7 +594,7 @@ export default function App() {
         if (!chartHours?.length) return null
         return (
           <div ref={chartRef} className={`w-full max-w-sm mt-2 transition-opacity duration-200 ${chartClosing ? 'opacity-0 pointer-events-none' : ''}`}>
-            <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? setShowChart : null} onClose={closeChart} />
+            <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? openChart : null} onClose={closeChart} />
           </div>
         )
       })()}
