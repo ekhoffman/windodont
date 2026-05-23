@@ -234,7 +234,7 @@ export default function App() {
     setShowNumbers(null)
   }, [settings])
 
-  function handleSettingsChange(newSettings) {
+  function handleSettingsChange(newSettings, method = 'stepper') {
     const isReset = newSettings.minTemp === DEFAULT_SETTINGS.minTemp
       && newSettings.maxTemp === DEFAULT_SETTINGS.maxTemp
       && newSettings.aqiCap === DEFAULT_SETTINGS.aqiCap
@@ -243,7 +243,7 @@ export default function App() {
     } else {
       for (const field of ['minTemp', 'maxTemp', 'aqiCap']) {
         if (newSettings[field] !== settings[field]) {
-          posthog.capture('settings_changed', { field, value: newSettings[field] })
+          posthog.capture('settings_changed', { field, value: newSettings[field], method })
         }
       }
     }

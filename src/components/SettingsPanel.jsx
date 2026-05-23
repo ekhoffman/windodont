@@ -21,7 +21,7 @@ export default function SettingsPanel({ open, onClose, triggerRef, settings, onS
     if (field === 'minTemp') next.minTemp = Math.min(Math.max(next.minTemp + delta, 35), maxTemp - 5)
     if (field === 'maxTemp') next.maxTemp = Math.min(Math.max(next.maxTemp + delta, minTemp + 5), 90)
     if (field === 'aqiCap')  next.aqiCap  = Math.min(Math.max(next.aqiCap  + delta, 25), 150)
-    onSettingsChange(next)
+    onSettingsChange(next, 'stepper')
   }
 
   function close() {
@@ -73,19 +73,19 @@ export default function SettingsPanel({ open, onClose, triggerRef, settings, onS
             onDec={() => step('minTemp', -1)} onInc={() => step('minTemp', 1)}
             decDisabled={minTemp <= 35} incDisabled={minTemp >= maxTemp - 5}
             rawValue={minTemp} min={35} max={maxTemp - 5} suffix="°F"
-            onDirectChange={v => onSettingsChange({ ...settings, minTemp: v })}
+            onDirectChange={v => onSettingsChange({ ...settings, minTemp: v }, 'direct')}
           />
           <StepperRow icon={<ThermometerIcon />} label="Max temp" value={`${maxTemp}°F`}
             onDec={() => step('maxTemp', -1)} onInc={() => step('maxTemp', 1)}
             decDisabled={maxTemp <= minTemp + 5} incDisabled={maxTemp >= 90}
             rawValue={maxTemp} min={minTemp + 5} max={90} suffix="°F"
-            onDirectChange={v => onSettingsChange({ ...settings, maxTemp: v })}
+            onDirectChange={v => onSettingsChange({ ...settings, maxTemp: v }, 'direct')}
           />
           <StepperRow icon={<AirIcon />} label="AQI limit" value={String(aqiCap)}
             onDec={() => step('aqiCap', -5)} onInc={() => step('aqiCap', 5)}
             decDisabled={aqiCap <= 25} incDisabled={aqiCap >= 150}
             rawValue={aqiCap} min={25} max={150} suffix=""
-            onDirectChange={v => onSettingsChange({ ...settings, aqiCap: v })}
+            onDirectChange={v => onSettingsChange({ ...settings, aqiCap: v }, 'direct')}
           />
           {isCustom && (
             <button
