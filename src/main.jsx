@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import 'posthog-js/dist/exception-autocapture'
 import posthog from 'posthog-js/dist/module.no-external'
 import App from './App.jsx'
 import './index.css'
