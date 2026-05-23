@@ -4,11 +4,13 @@ import WindowIllustration from './components/WindowIllustration.jsx'
 import SettingsPanel, { SlidersIcon } from './components/SettingsPanel.jsx'
 import OvernightChart from './components/OvernightChart.jsx'
 import { fetchWeatherData, fetchAQI, fetchNearbyFires } from './lib/api.js'
-import { decide, MIN_TEMP, MAX_TEMP, AQI_CAP, AQI_CAP_SCORCHING, SCORCHING_DAY_THRESHOLD, HOT_DAY_THRESHOLD, COOLING_GAP_MIN } from './lib/decision.js'
+import { decide, MIN_TEMP, MAX_TEMP, AQI_CAP, COOLING_GAP_MIN } from './lib/decision.js'
 
 const STORAGE_KEY = 'windont_location'
 const CACHE_KEY = 'windont_cache'
+const SETTINGS_KEY = 'windont_settings'
 const STALE_MS = 60 * 60 * 1000
+const DEFAULT_SETTINGS = { minTemp: MIN_TEMP, maxTemp: MAX_TEMP, aqiCap: AQI_CAP }
 
 const FAVICON = {
   idle: `data:image/svg+xml,${encodeURIComponent(
@@ -63,6 +65,12 @@ export default function App() {
       if (!cacheRaw) return null
       const cache = JSON.parse(cacheRaw)
       if (cache.locationKey !== `${loc.latitude},${loc.longitude}`) return null
+      if (cache.overnightLow != null && cache.daytimeHigh != null) {
+        const settingsRaw = localStorage.getItem(SETTINGS_KEY)
+        const s = settingsRaw ? { ...DEFAULT_SETTINGS, ...JSON.parse(settingsRaw) } : DEFAULT_SETTINGS
+        const { result, reason, reasonKey } = decide(cache.overnightLow, cache.daytimeHigh, cache.forecastAQI, s)
+        return { ...cache, decision: result, reason, reasonKey }
+      }
       return cache
     } catch { return null }
   })
@@ -76,6 +84,12 @@ export default function App() {
   const [reasonKey, setReasonKey]                 = useState(initialCache?.reasonKey               ?? null)
   const [overnightTempHours, setOvernightTempHours] = useState(initialCache?.overnightTempHours   ?? null)
   const [overnightAQIHours, setOvernightAQIHours]   = useState(initialCache?.overnightAQIHours    ?? null)
+  const [settings, setSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SETTINGS_KEY)
+      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS
+    } catch { return DEFAULT_SETTINGS }
+  })
   const [nearbyFire, setNearbyFire] = useState(false)
   const [showChart, setShowChart] = useState(null)
   const [chartClosing, setChartClosing] = useState(false)
@@ -111,7 +125,7 @@ export default function App() {
     ])
       .then(([{ currentTemp: temp, overnightLow: low, daytimeHigh: high, overnightTempHours: tempHours }, { currentAQI: cur, forecastAQI: forecast, overnightAQIHours: aqiHours }]) => {
         if (cancelled) return
-        const { result, reason: why, reasonKey: rKey } = decide(low, high, forecast)
+        const { result, reason: why, reasonKey: rKey } = decide(low, high, forecast, settings)
         setCurrentTemp(temp)
         setOvernightLow(low)
         setDaytimeHigh(high)
@@ -199,6 +213,21 @@ export default function App() {
     }
   }, [showChart])
 
+  useEffect(() => {
+    if (overnightLow == null || daytimeHigh == null) return
+    const { result, reason: why, reasonKey: rKey } = decide(overnightLow, daytimeHigh, forecastAQI, settings)
+    setDecision(result)
+    setReason(why)
+    setReasonKey(rKey)
+    setShowDetail(result === 'no')
+    setShowNumbers(null)
+  }, [settings])
+
+  function handleSettingsChange(newSettings) {
+    setSettings(newSettings)
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(newSettings)) } catch {}
+  }
+
   function closeChart() {
     if (window.innerWidth < 640) window.scrollTo(0, 0)
     setChartClosing(true)
@@ -249,7 +278,7 @@ export default function App() {
   const fireWarning = nearbyFire
   const aqiAnomaly = !nearbyFire
     && currentAQI != null && forecastAQI != null
-    && currentAQI > AQI_CAP && forecastAQI < AQI_CAP
+    && currentAQI > settings.aqiCap && forecastAQI < settings.aqiCap
 
   function handleToggleDetail() {
     if (showDetail) { setShowDetail(false); setShowNumbers(null) }
@@ -262,7 +291,7 @@ export default function App() {
     <>
     <div ref={topRef} />
     <div className="min-h-screen bg-gray-50 flex flex-col items-center px-4 pt-8 pb-4">
-      <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} triggerRef={settingsTriggerRef} />
+      <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} triggerRef={settingsTriggerRef} settings={settings} onSettingsChange={handleSettingsChange} />
 
       {import.meta.env.DEV && location && (
         <button
@@ -332,7 +361,7 @@ export default function App() {
                 {isYes ? (
                   <>
                     <p className="text-sm text-slate-600 text-center">
-                      {overnightLow != null && overnightLow < MIN_TEMP && daytimeHigh != null && daytimeHigh > HOT_DAY_THRESHOLD
+                      {overnightLow != null && overnightLow < settings.minTemp && daytimeHigh != null && daytimeHigh > settings.maxTemp + 5
                         ? <>The overnight temperature is a{' '}
                             <button onClick={() => setShowNumbers('temp')} aria-label="Show temperature details" className={triggerCls}>little cold</button>
                             , but today was{' '}
@@ -364,41 +393,42 @@ export default function App() {
 
               {/* Numbers layer */}
               {(() => {
-                const scorching = daytimeHigh != null && daytimeHigh > SCORCHING_DAY_THRESHOLD
-                const cap = scorching ? AQI_CAP_SCORCHING : AQI_CAP
+                const { minTemp, maxTemp, aqiCap } = settings
+                const scorching = daytimeHigh != null && daytimeHigh > maxTemp + 20
+                const cap = scorching ? aqiCap + 25 : aqiCap
 
                 let numbersContent = null
                 if (isYes) {
                   if (showNumbers === 'temp') {
-                    const isHotDayException = overnightLow != null && overnightLow < MIN_TEMP
-                      && daytimeHigh != null && daytimeHigh > HOT_DAY_THRESHOLD
+                    const isHotDayException = overnightLow != null && overnightLow < minTemp
+                      && daytimeHigh != null && daytimeHigh > maxTemp + 5
                     const tempPosition = overnightLow != null
-                      ? (overnightLow - MIN_TEMP) / (MAX_TEMP - MIN_TEMP)
+                      ? (overnightLow - minTemp) / (maxTemp - minTemp)
                       : 0.5
                     const tempDesc = isHotDayException
-                      ? `The overnight low dips just below the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F), but after a warm day the fresh air will feel great.`
+                      ? `The overnight low dips just below the comfortable range (${minTemp}–${maxTemp}°F), but after a warm day the fresh air will feel great.`
                       : tempPosition < 0.33
-                        ? `The overnight low is on the cooler side of the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
+                        ? `The overnight low is on the cooler side of the comfortable range (${minTemp}–${maxTemp}°F).`
                         : tempPosition > 0.67
-                          ? `The overnight low is on the warmer side of the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
-                          : `The overnight low is well within the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
-                    numbersContent = <p className="text-sm text-slate-400 text-center px-2">{tempDesc}</p>
+                          ? `The overnight low is on the warmer side of the comfortable range (${minTemp}–${maxTemp}°F).`
+                          : `The overnight low is well within the comfortable range (${minTemp}–${maxTemp}°F).`
+                    numbersContent = <p className="text-sm text-slate-600 text-center px-2">{tempDesc}</p>
                   } else if (showNumbers === 'aqi') {
                     const aqiDesc = forecastAQI == null ? null
                       : forecastAQI <= 50
                         ? 'Overnight peak AQI looks excellent.'
                         : `Overnight peak AQI is acceptable, within our limit of ${cap}.`
-                    numbersContent = aqiDesc && <p className="text-sm text-slate-400 text-center px-2">{aqiDesc}</p>
+                    numbersContent = aqiDesc && <p className="text-sm text-slate-600 text-center px-2">{aqiDesc}</p>
                   }
                 } else {
                   const noDesc =
-                    reasonKey === 'too_cold'        ? `The overnight low falls below the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
-                    : reasonKey === 'too_warm'      ? `The overnight low stays above the comfortable range (${MIN_TEMP}–${MAX_TEMP}°F).`
+                    reasonKey === 'too_cold'        ? `The overnight low falls below the comfortable range (${minTemp}–${maxTemp}°F).`
+                    : reasonKey === 'too_warm'      ? `The overnight low stays above the comfortable range (${minTemp}–${maxTemp}°F).`
                     : reasonKey === 'no_cooling'    ? `There isn't enough cooling between today's high and tonight's low. We look for at least ${COOLING_GAP_MIN}°F.`
-                    : reasonKey === 'aqi'           ? `Overnight peak AQI is above our recommended limit of ${AQI_CAP}.`
-                    : reasonKey === 'aqi_scorching' ? `Overnight peak AQI exceeds our limit of ${AQI_CAP_SCORCHING}, even accounting for the heat.`
+                    : reasonKey === 'aqi'           ? `Overnight peak AQI is above our recommended limit of ${aqiCap}.`
+                    : reasonKey === 'aqi_scorching' ? `Overnight peak AQI exceeds our limit of ${aqiCap + 25}, even accounting for the heat.`
                     : null
-                  numbersContent = noDesc && <p className="text-sm text-slate-400 text-center px-2">{noDesc}</p>
+                  numbersContent = noDesc && <p className="text-sm text-slate-600 text-center px-2">{noDesc}</p>
                 }
 
                 return (
@@ -540,7 +570,7 @@ export default function App() {
 
       <div className="flex flex-col items-center gap-1 text-xs text-slate-400 mt-6">
         <span>Powered by</span>
-        <div className="grid grid-cols-2 gap-1">
+        <div className="flex flex-wrap justify-center gap-1">
           <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer"
             className="border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
             <OpenMeteoIcon />Open-Meteo
@@ -556,6 +586,10 @@ export default function App() {
           <a href="https://pages.cloudflare.com" target="_blank" rel="noopener noreferrer"
             className="border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
             <CloudflareIcon />Cloudflare
+          </a>
+          <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener noreferrer"
+            className="border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
+            <NASAIcon />NASA FIRMS
           </a>
         </div>
       </div>
@@ -649,6 +683,14 @@ function CloudflareIcon() {
   return (
     <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727" />
+    </svg>
+  )
+}
+
+function NASAIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2a1 1 0 011 1v1.07A8.001 8.001 0 0119.93 11H21a1 1 0 010 2h-1.07A8.001 8.001 0 0113 19.93V21a1 1 0 01-2 0v-1.07A8.001 8.001 0 014.07 13H3a1 1 0 010-2h1.07A8.001 8.001 0 0111 4.07V3a1 1 0 011-1zm0 4a6 6 0 100 12A6 6 0 0012 6zm0 2a4 4 0 110 8 4 4 0 010-8zm0 2a2 2 0 100 4 2 2 0 000-4z" />
     </svg>
   )
 }

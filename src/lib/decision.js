@@ -6,12 +6,19 @@ export const COOLING_GAP_MIN = 10
 export const AQI_CAP = 100
 export const AQI_CAP_SCORCHING = 125  // raised cap when fresh air is most needed
 
-export function decide(overnightLow, daytimeHigh, aqi = null) {
-  const hotDay = daytimeHigh != null && daytimeHigh > HOT_DAY_THRESHOLD
-  const scorchingDay = daytimeHigh != null && daytimeHigh > SCORCHING_DAY_THRESHOLD
-  const aqiCap = scorchingDay ? AQI_CAP_SCORCHING : AQI_CAP
+export function decide(overnightLow, daytimeHigh, aqi = null, settings = {}) {
+  const minTemp            = settings.minTemp ?? MIN_TEMP
+  const maxTemp            = settings.maxTemp ?? MAX_TEMP
+  const aqiCap             = settings.aqiCap  ?? AQI_CAP
+  const hotDayThreshold    = maxTemp + 5
+  const scorchingThreshold = maxTemp + 20
+  const aqiCapScorching    = aqiCap  + 25
 
-  if (aqi != null && aqi > aqiCap) {
+  const hotDay      = daytimeHigh != null && daytimeHigh > hotDayThreshold
+  const scorchingDay = daytimeHigh != null && daytimeHigh > scorchingThreshold
+  const cap = scorchingDay ? aqiCapScorching : aqiCap
+
+  if (aqi != null && aqi > cap) {
     const reason = scorchingDay
       ? "Even with today's heat, the air quality is too bad."
       : "The air quality is too bad tonight."
@@ -19,13 +26,13 @@ export function decide(overnightLow, daytimeHigh, aqi = null) {
     return { result: 'no', reason, reasonKey }
   }
 
-  if (overnightLow > MAX_TEMP)
+  if (overnightLow > maxTemp)
     return { result: 'no', reason: "It's going to be too warm tonight.", reasonKey: 'too_warm' }
 
-  if (daytimeHigh != null && daytimeHigh > MAX_TEMP && (daytimeHigh - overnightLow) < COOLING_GAP_MIN)
+  if (daytimeHigh != null && daytimeHigh > maxTemp && (daytimeHigh - overnightLow) < COOLING_GAP_MIN)
     return { result: 'no', reason: "It won't cool down enough from today's heat.", reasonKey: 'no_cooling' }
 
-  if (!hotDay && overnightLow < MIN_TEMP)
+  if (!hotDay && overnightLow < minTemp)
     return { result: 'no', reason: "It's going to be too cold tonight.", reasonKey: 'too_cold' }
 
   return { result: 'yes', reason: null, reasonKey: null }
