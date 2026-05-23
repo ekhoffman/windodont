@@ -570,7 +570,7 @@ export default function App() {
 
       <div className="flex flex-col items-center gap-1 text-xs text-slate-400 mt-6">
         <span>Powered by</span>
-        <div className="flex flex-wrap justify-center gap-1">
+        <div className="grid grid-cols-2 gap-1">
           <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer"
             className="border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
             <OpenMeteoIcon />Open-Meteo
@@ -588,7 +588,7 @@ export default function App() {
             <CloudflareIcon />Cloudflare
           </a>
           <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener noreferrer"
-            className="border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
+            className="col-span-2 justify-self-center border border-slate-200 rounded-full px-2 py-0.5 flex items-center justify-center gap-1 hover:border-sky-300 hover:text-sky-500 transition-colors">
             <NASAIcon />NASA FIRMS
           </a>
         </div>
