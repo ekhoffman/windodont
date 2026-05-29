@@ -66,10 +66,10 @@ export default function App() {
       if (!cacheRaw) return null
       const cache = JSON.parse(cacheRaw)
       if (cache.locationKey !== `${loc.latitude},${loc.longitude}`) return null
-      if (cache.overnightLow != null && cache.daytimeHigh != null) {
+      if (cache.overnightLow != null && (cache.afternoonAvg != null || cache.daytimeHigh != null)) {
         const settingsRaw = localStorage.getItem(SETTINGS_KEY)
         const s = settingsRaw ? { ...DEFAULT_SETTINGS, ...JSON.parse(settingsRaw) } : DEFAULT_SETTINGS
-        const { result, reason, reasonKey } = decide(cache.overnightLow, cache.daytimeHigh, cache.forecastAQI, s)
+        const { result, reason, reasonKey } = decide(cache.overnightLow, cache.afternoonAvg ?? cache.daytimeHigh, cache.forecastAQI, s)
         return { ...cache, decision: result, reason, reasonKey }
       }
       return cache
@@ -77,7 +77,7 @@ export default function App() {
   })
   const [currentTemp, setCurrentTemp]             = useState(initialCache?.currentTemp             ?? null)
   const [overnightLow, setOvernightLow]           = useState(initialCache?.overnightLow            ?? null)
-  const [daytimeHigh, setDaytimeHigh]             = useState(initialCache?.daytimeHigh             ?? null)
+  const [afternoonAvg, setAfternoonAvg]           = useState(initialCache?.afternoonAvg ?? initialCache?.daytimeHigh ?? null)
   const [currentAQI, setCurrentAQI]               = useState(initialCache?.currentAQI              ?? null)
   const [forecastAQI, setForecastAQI]             = useState(initialCache?.forecastAQI             ?? null)
   const [decision, setDecision]                   = useState(initialCache?.decision                ?? null)
@@ -124,12 +124,12 @@ export default function App() {
       fetchWeatherData(location.latitude, location.longitude),
       fetchAQI(location.latitude, location.longitude).catch(() => ({ currentAQI: null, forecastAQI: null })),
     ])
-      .then(([{ currentTemp: temp, overnightLow: low, daytimeHigh: high, overnightTempHours: tempHours }, { currentAQI: cur, forecastAQI: forecast, overnightAQIHours: aqiHours }]) => {
+      .then(([{ currentTemp: temp, overnightLow: low, afternoonAvg: avg, overnightTempHours: tempHours }, { currentAQI: cur, forecastAQI: forecast, overnightAQIHours: aqiHours }]) => {
         if (cancelled) return
-        const { result, reason: why, reasonKey: rKey } = decide(low, high, forecast, settings)
+        const { result, reason: why, reasonKey: rKey } = decide(low, avg, forecast, settings, temp)
         setCurrentTemp(temp)
         setOvernightLow(low)
-        setDaytimeHigh(high)
+        setAfternoonAvg(avg)
         setCurrentAQI(cur)
         setForecastAQI(forecast)
         setDecision(result)
@@ -143,7 +143,7 @@ export default function App() {
             locationKey: `${location.latitude},${location.longitude}`,
             currentTemp: temp,
             overnightLow: low,
-            daytimeHigh: high,
+            afternoonAvg: avg,
             currentAQI: cur,
             forecastAQI: forecast,
             decision: result,
@@ -225,8 +225,8 @@ export default function App() {
   }, [showChart])
 
   useEffect(() => {
-    if (overnightLow == null || daytimeHigh == null) return
-    const { result, reason: why, reasonKey: rKey } = decide(overnightLow, daytimeHigh, forecastAQI, settings)
+    if (overnightLow == null || afternoonAvg == null) return
+    const { result, reason: why, reasonKey: rKey } = decide(overnightLow, afternoonAvg, forecastAQI, settings, currentTemp)
     setDecision(result)
     setReason(why)
     setReasonKey(rKey)
@@ -278,7 +278,7 @@ export default function App() {
     setShowChart(null)
     setCurrentTemp(null)
     setOvernightLow(null)
-    setDaytimeHigh(null)
+    setAfternoonAvg(null)
     setCurrentAQI(null)
     setForecastAQI(null)
     setOvernightTempHours(null)
@@ -392,7 +392,7 @@ export default function App() {
                 {isYes ? (
                   <>
                     <p className="text-sm text-slate-600 text-center">
-                      {overnightLow != null && overnightLow < settings.minTemp && daytimeHigh != null && daytimeHigh > settings.maxTemp + 5
+                      {overnightLow != null && overnightLow < settings.minTemp && afternoonAvg != null && afternoonAvg > settings.maxTemp + 5
                         ? <>The overnight temperature is a{' '}
                             <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'temp', result: decision }); setShowNumbers('temp') }} aria-label="Show temperature details" className={triggerCls}>little cold</button>
                             , but today was{' '}
@@ -414,6 +414,7 @@ export default function App() {
                 ) : (
                   <p className="text-sm text-slate-600 text-center px-2">
                     {reasonKey === 'too_cold' && <>It's going to be <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'reason', result: decision }); setShowNumbers('reason') }} aria-label="Show details" className={triggerCls}>too cold</button> tonight.</>}
+                    {reasonKey === 'borderline_cold' && <>It's already cold out and tonight is <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'reason', result: decision }); setShowNumbers('reason') }} aria-label="Show details" className={triggerCls}>too borderline</button>.</>}
                     {reasonKey === 'too_warm' && <>It's going to be <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'reason', result: decision }); setShowNumbers('reason') }} aria-label="Show details" className={triggerCls}>too warm</button> tonight.</>}
                     {reasonKey === 'no_cooling' && <>It won't <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'reason', result: decision }); setShowNumbers('reason') }} aria-label="Show details" className={triggerCls}>cool down enough</button> from today's heat.</>}
                     {reasonKey === 'aqi' && <>The air quality is <button onClick={() => { posthog.capture('numbers_drilldown', { view: 'reason', result: decision }); setShowNumbers('reason') }} aria-label="Show details" className={triggerCls}>too bad</button> tonight.</>}
@@ -425,14 +426,14 @@ export default function App() {
               {/* Numbers layer */}
               {(() => {
                 const { minTemp, maxTemp, aqiCap } = settings
-                const scorching = daytimeHigh != null && daytimeHigh > maxTemp + 20
+                const scorching = afternoonAvg != null && afternoonAvg > maxTemp + 20
                 const cap = scorching ? aqiCap + 25 : aqiCap
 
                 let numbersContent = null
                 if (isYes) {
                   if (showNumbers === 'temp') {
                     const isHotDayException = overnightLow != null && overnightLow < minTemp
-                      && daytimeHigh != null && daytimeHigh > maxTemp + 5
+                      && afternoonAvg != null && afternoonAvg > maxTemp + 5
                     const tempPosition = overnightLow != null
                       ? (overnightLow - minTemp) / (maxTemp - minTemp)
                       : 0.5
@@ -453,11 +454,12 @@ export default function App() {
                   }
                 } else {
                   const noDesc =
-                    reasonKey === 'too_cold'        ? `The overnight low falls below the comfortable range (${minTemp}–${maxTemp}°F).`
-                    : reasonKey === 'too_warm'      ? `The overnight low stays above the comfortable range (${minTemp}–${maxTemp}°F).`
-                    : reasonKey === 'no_cooling'    ? `There isn't enough cooling between today's high and tonight's low. We look for at least ${COOLING_GAP_MIN}°F.`
-                    : reasonKey === 'aqi'           ? `Overnight peak AQI is above our recommended limit of ${aqiCap}.`
-                    : reasonKey === 'aqi_scorching' ? `Overnight peak AQI exceeds our limit of ${aqiCap + 25}, even accounting for the heat.`
+                    reasonKey === 'too_cold'          ? `The overnight low (${Math.round(overnightLow)}°F) is at or below your comfortable minimum (${minTemp}°F).`
+                    : reasonKey === 'borderline_cold' ? `It's currently ${currentTemp != null ? Math.round(currentTemp) + '°F' : 'cold'} outside. The overnight low (${Math.round(overnightLow)}°F) is too close to your comfortable minimum (${minTemp}°F).`
+                    : reasonKey === 'too_warm'        ? `The overnight low stays above the comfortable range (${minTemp}–${maxTemp}°F).`
+                    : reasonKey === 'no_cooling'      ? `This afternoon averaged ${afternoonAvg != null ? Math.round(afternoonAvg) : '?'}°F and the overnight low won't drop ${COOLING_GAP_MIN}°F from that.`
+                    : reasonKey === 'aqi'             ? `Overnight peak AQI is above our recommended limit of ${aqiCap}.`
+                    : reasonKey === 'aqi_scorching'   ? `Overnight peak AQI exceeds our limit of ${aqiCap + 25}, even accounting for the heat.`
                     : null
                   numbersContent = noDesc && <p className="text-sm text-slate-600 text-center px-2">{noDesc}</p>
                 }

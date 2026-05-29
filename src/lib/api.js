@@ -143,7 +143,7 @@ export async function geocode(query) {
   return formatResult(data.results[0])
 }
 
-// Returns { currentTemp, overnightLow, daytimeHigh } for the current day / coming overnight window.
+// Returns { currentTemp, overnightLow, afternoonAvg, overnightTempHours } for the current day / coming overnight window.
 export async function fetchWeatherData(latitude, longitude) {
   const url =
     `${FORECAST_URL}?latitude=${latitude}&longitude=${longitude}` +
@@ -168,15 +168,18 @@ export async function fetchWeatherData(latitude, longitude) {
     String(now.getDate()).padStart(2, '0'),
   ].join('-')
 
-  // Daytime high: max temp between 8am–8pm today.
-  const daytimeHours = new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
-  const daytimeTemps = []
+  // Afternoon average: 2pm–9pm today (mix of actuals and forecast).
+  // Captures how the afternoon actually felt rather than a single peak.
+  const afternoonHours = new Set([14, 15, 16, 17, 18, 19, 20, 21])
+  const afternoonTemps = []
   for (let i = 0; i < times.length; i++) {
     if (times[i].slice(0, 10) !== todayStr) continue
     const hour = parseInt(times[i].slice(11, 13), 10)
-    if (daytimeHours.has(hour)) daytimeTemps.push(temps[i])
+    if (afternoonHours.has(hour)) afternoonTemps.push(temps[i])
   }
-  const daytimeHigh = daytimeTemps.length ? Math.max(...daytimeTemps) : null
+  const afternoonAvg = afternoonTemps.length
+    ? afternoonTemps.reduce((sum, v) => sum + v, 0) / afternoonTemps.length
+    : null
 
   // Overnight low: min temp in the next 10pm–6am window.
   // We collect hours from the first overnight window we enter, then stop when
@@ -200,5 +203,5 @@ export async function fetchWeatherData(latitude, longitude) {
   if (!overnightTemps.length) throw new Error('No overnight forecast data found')
   const bottom4 = [...overnightTemps].sort((a, b) => a - b).slice(0, 4)
   const overnightLow = bottom4.reduce((sum, v) => sum + v, 0) / bottom4.length
-  return { currentTemp, overnightLow, daytimeHigh, overnightTempHours }
+  return { currentTemp, overnightLow, afternoonAvg, overnightTempHours }
 }

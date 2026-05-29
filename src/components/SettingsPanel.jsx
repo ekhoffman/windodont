@@ -136,13 +136,19 @@ export default function SettingsPanel({ open, onClose, triggerRef, settings, onS
                     <p className="font-medium text-slate-600 mt-1">Exceptions:</p>
                     <ol className="list-decimal list-outside pl-4 flex flex-col gap-1.5">
                       <li>
-                        If today topped {hotDayThreshold}°F, we'll say yes even if tonight dips
-                        slightly below {minTemp}°F. After a warm day, fresh air is almost always
-                        worth it.
+                        If this afternoon averaged above {hotDayThreshold}°F, we'll say yes even if
+                        tonight dips slightly below {minTemp}°F. After a warm afternoon, fresh air is
+                        almost always worth it.
                       </li>
                       <li>
-                        We also check that the overnight low drops at least {COOLING_GAP_MIN}°F
-                        from today's high — if it doesn't cool down enough, opening up won't do much.
+                        We check that the overnight low drops at least {COOLING_GAP_MIN}°F from
+                        this afternoon's average — if it doesn't cool down enough, opening up won't
+                        do much.
+                      </li>
+                      <li>
+                        If it's already cold outside (current temperature at or below {minTemp + 5}°F)
+                        and tonight's low is no more than 2°F above your minimum of {minTemp}°F,
+                        we'll lean toward keeping windows closed.
                       </li>
                     </ol>
                   </div>

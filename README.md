@@ -8,34 +8,37 @@ Live at [windodont.pages.dev](https://windodont.pages.dev) · Deployed on Cloudf
 
 ## How the decision works
 
-The core logic lives in [`src/lib/decision.js`](src/lib/decision.js) and is a single pure function: `decide(overnightLow, daytimeHigh, aqi)`.
+The core logic lives in [`src/lib/decision.js`](src/lib/decision.js) and is a single pure function: `decide(overnightLow, afternoonAvg, aqi, settings, currentTemp)`.
 
 ### Temperature rules
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `MIN_TEMP` | 50°F | Overnight low floor — below this it's too cold |
+| `MIN_TEMP` | 50°F | Overnight low floor — at or below this it's too cold |
 | `MAX_TEMP` | 75°F | Overnight low ceiling — above this it's too warm |
-| `HOT_DAY_THRESHOLD` | 80°F | Daytime high that triggers the "hot day" exception |
-| `SCORCHING_DAY_THRESHOLD` | 95°F | Daytime high that triggers the raised AQI cap |
-| `COOLING_GAP_MIN` | 10°F | Minimum required drop from daytime high to overnight low |
+| `HOT_DAY_THRESHOLD` | 80°F | Afternoon average that triggers the "hot day" exception |
+| `SCORCHING_DAY_THRESHOLD` | 95°F | Afternoon average that triggers the raised AQI cap |
+| `COOLING_GAP_MIN` | 10°F | Minimum required drop from afternoon average to overnight low |
 
 **Decision order** (first matching rule wins):
 
 1. **AQI check** — if AQI exceeds the cap, always `no`, regardless of temperature
 2. **Too warm** — overnight low above `MAX_TEMP` → `no`
-3. **No cooling** — daytime high above `MAX_TEMP` but the overnight low doesn't drop at least `COOLING_GAP_MIN` below it → `no` (stuffy air won't be refreshing)
-4. **Too cold** — overnight low below `MIN_TEMP`, *unless* it was a hot day → `no`
-5. **Everything else** → `yes`
+3. **No cooling** — afternoon average above `MAX_TEMP` but overnight low doesn't drop at least `COOLING_GAP_MIN` below it → `no` (stuffy air won't be refreshing)
+4. **Too cold** — overnight low at or below `MIN_TEMP`, *unless* it was a hot afternoon → `no`
+5. **Cold afternoon + borderline overnight** — current temp within 5°F of `MIN_TEMP` and overnight low within 2°F above `MIN_TEMP` → `no` (already cold out, not worth opening up for a marginal overnight)
+6. **Everything else** → `yes`
 
-**Hot day exception:** if the daytime high exceeds `HOT_DAY_THRESHOLD` (80°F), the too-cold check is skipped. A slightly cold overnight is still worth it after a hot day.
+**Hot day exception:** if the 2pm–9pm afternoon average exceeds `HOT_DAY_THRESHOLD` (80°F), the too-cold check is skipped. A slightly cold overnight is still worth it after a hot afternoon.
+
+**Afternoon average vs. daytime peak:** the app uses the average of the 2pm–9pm window (`afternoonAvg`) rather than the single-point daily high. This captures what the afternoon actually felt like — a cold front hitting at 4pm registers correctly even if the morning hit 80°F.
 
 ### AQI rules
 
 | Constant | Value | Meaning |
 |---|---|---|
 | `AQI_CAP` | 100 | Normal AQI ceiling (Moderate or better) |
-| `AQI_CAP_SCORCHING` | 125 | Raised cap when daytime high exceeds 95°F — fresh air matters more on very hot days |
+| `AQI_CAP_SCORCHING` | 125 | Raised cap when afternoon average exceeds 95°F — fresh air matters more on very hot days |
 
 AQI is checked first because bad air quality is a hard no regardless of temperature comfort.
 

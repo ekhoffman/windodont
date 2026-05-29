@@ -86,30 +86,25 @@ describe('fetchWeatherData — overnight low window', () => {
   })
 })
 
-describe('fetchWeatherData — daytime high', () => {
-  it('returns the max temp between 8am and 8pm today', async () => {
+describe('fetchWeatherData — afternoon average', () => {
+  it('returns the average of 2pm–9pm temperatures today', async () => {
     const now = new Date('2026-05-09T18:00:00')
     vi.setSystemTime(now)
 
     const temps = Array(48).fill(60)
-    // Peak at noon today
-    temps[0 * 24 + 12] = 85
-    temps[0 * 24 + 8]  = 70
-    temps[0 * 24 + 20] = 72
+    // Set all 8 afternoon hours (14–21) to 80
+    for (let h = 14; h <= 21; h++) temps[0 * 24 + h] = 80
 
     const payload = makeHourlyResponse({ date: '2026-05-09', temps, currentTemp: 72 })
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
 
     const result = await fetchWeatherData(47.6, -122.3)
-    expect(result.daytimeHigh).toBe(85)
+    expect(result.afternoonAvg).toBe(80)
     expect(result.currentTemp).toBe(72)
   })
 
-  it('returns null when no daytime hours are found for today', async () => {
-    // Simulate being called very early (before 8am) with all past hours already gone
-    // by setting now to 7am and having no future daytime hours on today's date
-    // This is hard to trigger with 2-day forecast, but we can verify null safety
-    // by checking that the function doesn't throw.
+  it('returns afternoon average from forecast hours when checked in the morning', async () => {
+    // At 6am, afternoon hours 14–21 are all forecast but still computed
     const now = new Date('2026-05-09T06:00:00')
     vi.setSystemTime(now)
 
@@ -118,7 +113,8 @@ describe('fetchWeatherData — daytime high', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload })
 
     const result = await fetchWeatherData(47.6, -122.3)
-    expect(result).toHaveProperty('daytimeHigh')
+    expect(result).toHaveProperty('afternoonAvg')
+    expect(result.afternoonAvg).toBe(60)
     expect(result).toHaveProperty('overnightLow')
     expect(result).toHaveProperty('currentTemp')
   })
