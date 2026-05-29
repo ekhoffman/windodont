@@ -6,8 +6,7 @@ import App from './App.jsx'
 import './index.css'
 
 const phKey = import.meta.env.VITE_POSTHOG_KEY
-const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-if (phKey && !isLocal) {
+if (phKey && import.meta.env.PROD) {
   posthog.init(phKey, {
     api_host: import.meta.env.VITE_POSTHOG_HOST ?? 'https://us.i.posthog.com',
     defaults: '2026-01-30',
