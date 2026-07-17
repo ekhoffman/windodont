@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fetchWeatherData, fetchAQI, geocode, fetchSuggestions } from './api.js'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { fetchWeatherData, fetchAQI, fetchPurpleAirPM25, geocode, fetchSuggestions } from './api.js'
 
 // Build a synthetic Open-Meteo hourly response spanning two days.
 // times are local-format strings (no TZ suffix), as Open-Meteo returns them.
@@ -210,6 +210,122 @@ describe('fetchAQI', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false })
     const result = await fetchAQI(47.6, -122.3)
     expect(result).toEqual({ currentAQI: null, forecastAQI: null })
+  })
+})
+
+describe('fetchAQI — PurpleAir calibration', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  function makeAQIResponse({ date, pm25ByHour }) {
+    const times = []
+    const pm2_5 = []
+    for (let day = 0; day < 2; day++) {
+      const d = new Date(date)
+      d.setDate(d.getDate() + day)
+      const dateStr = d.toISOString().slice(0, 10)
+      for (let h = 0; h < 24; h++) {
+        times.push(`${dateStr}T${String(h).padStart(2, '0')}:00`)
+        pm2_5.push(pm25ByHour[day * 24 + h] ?? 5)
+      }
+    }
+    return { hourly: { time: times, pm2_5 } }
+  }
+
+  function mockFetchWithPurpleAir(openMeteoPayload, purpleAirRows) {
+    global.fetch = vi.fn((url) => {
+      if (String(url).includes('purpleair.com')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            fields: ['latitude', 'longitude', 'pm2.5_cf_1', 'humidity', 'confidence'],
+            data: purpleAirRows,
+          }),
+        })
+      }
+      return Promise.resolve({ ok: true, json: async () => openMeteoPayload })
+    })
+  }
+
+  it('offsets current and forecast AQI by the gap between PurpleAir and Open-Meteo current readings', async () => {
+    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
+    vi.setSystemTime(new Date('2026-05-09T18:00:00'))
+
+    const pm25 = Array(48).fill(5)
+    pm25[0 * 24 + 22] = 10
+    pm25[1 * 24 + 0] = 12
+    pm25[1 * 24 + 1] = 8
+    pm25[1 * 24 + 2] = 6
+
+    const payload = makeAQIResponse({ date: '2026-05-09', pm25ByHour: pm25 })
+    payload.current = { pm2_5: 4 }  // Open-Meteo says PM2.5 4 right now
+
+    // epaCorrectPM25(20, 40) = 0.52*20 - 0.085*40 + 5.71 = 12.71 → offset ≈ 8.71 over Open-Meteo's 4
+    mockFetchWithPurpleAir(payload, [
+      [47.601, -122.301, 20, 40, 95],
+    ])
+
+    const { currentAQI, forecastAQI, overnightAQIHours } = await fetchAQI(47.6, -122.3)
+
+    expect(currentAQI).toBe(52)  // pm25ToAQI(12.71), Moderate bracket
+    expect(overnightAQIHours[0].aqi).toBe(65)  // pm25ToAQI(10 + 8.71) = pm25ToAQI(18.71)
+    expect(forecastAQI).not.toBeNull()
+  })
+
+  it('falls back to Open-Meteo alone when no PurpleAir sensor is nearby', async () => {
+    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
+    vi.setSystemTime(new Date('2026-05-09T18:00:00'))
+
+    const payload = makeAQIResponse({ date: '2026-05-09', pm25ByHour: Array(48).fill(5) })
+    payload.current = { pm2_5: 8 }
+    mockFetchWithPurpleAir(payload, [])  // no sensors in range
+
+    const { currentAQI } = await fetchAQI(47.6, -122.3)
+    expect(currentAQI).toBe(33)  // unchanged from the plain Open-Meteo test above
+  })
+
+  it('ignores low-confidence PurpleAir sensors', async () => {
+    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
+    vi.setSystemTime(new Date('2026-05-09T18:00:00'))
+
+    const payload = makeAQIResponse({ date: '2026-05-09', pm25ByHour: Array(48).fill(5) })
+    payload.current = { pm2_5: 8 }
+    mockFetchWithPurpleAir(payload, [
+      [47.601, -122.301, 50, 40, 60],  // confidence below the 90 threshold
+    ])
+
+    const { currentAQI } = await fetchAQI(47.6, -122.3)
+    expect(currentAQI).toBe(33)  // low-confidence sensor excluded, falls back to Open-Meteo
+  })
+})
+
+describe('fetchPurpleAirPM25', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('returns null when no API key is configured', async () => {
+    global.fetch = vi.fn()
+    expect(await fetchPurpleAirPM25(47.6, -122.3)).toBeNull()
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('picks the nearest high-confidence sensor and applies the EPA correction', async () => {
+    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        fields: ['latitude', 'longitude', 'pm2.5_cf_1', 'humidity', 'confidence'],
+        data: [
+          [47.9, -122.9, 20, 40, 95],   // far away
+          [47.601, -122.301, 15, 40, 95],  // nearest
+        ],
+      }),
+    })
+    const result = await fetchPurpleAirPM25(47.6, -122.3)
+    // epaCorrectPM25(15, 40) = 0.52*15 - 0.085*40 + 5.71 = 7.8 - 3.4 + 5.71 = 10.11
+    expect(result).toBeCloseTo(10.11, 2)
   })
 })
 

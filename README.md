@@ -59,6 +59,14 @@ The overnight window is **10 PM – 6 AM** (hours 22, 23, 0–6), defined as `OV
 
 Open-Meteo provides raw PM2.5 readings (µg/m³). The app converts these to the US EPA AQI scale using the standard linear interpolation formula across seven breakpoint ranges, implemented in `pm25ToAQI()` in [`src/lib/api.js`](src/lib/api.js).
 
+### PurpleAir calibration
+
+Open-Meteo's air quality numbers come from a coarse-resolution regional model (CAMS), so the absolute PM2.5 value can drift noticeably from what a local sensor reads — it's smoothing over a wide area rather than reading the air right outside. PurpleAir sensors give accurate real-time local readings but, being a forecast-less point-in-time reading, can't project into tonight's overnight hours the way a model can.
+
+To get both, `fetchAQI()` in `src/lib/api.js` blends the two: it looks up the nearest PurpleAir sensor (via `fetchPurpleAirPM25()`), applies the same [US EPA correction formula](https://www.airnow.gov/sites/default/files/2021-05/purpleair-to-airnow-conversion-0521.pdf) used by PurpleAir/Paku's "US EPA" correction setting, and computes the offset between that corrected reading and Open-Meteo's current PM2.5. That offset is then applied uniformly to Open-Meteo's overnight forecast, so the forecast trend stays intact but is grounded in local conditions rather than the regional model's raw number.
+
+This requires a free PurpleAir API read key (`VITE_PURPLEAIR_KEY` — see [Development](#development) below). Without a key, or when no sensor is within range, the app falls back to Open-Meteo's numbers alone, exactly as before.
+
 AQI color coding used throughout the UI:
 
 | AQI range | Label | Color |
@@ -145,3 +153,13 @@ npm test          # run tests in watch mode
 npm test -- --run # run tests once
 npm run build     # production build
 ```
+
+### Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `VITE_PURPLEAIR_KEY` | No | Free PurpleAir API read key, used to calibrate AQI against the nearest local sensor (see [PurpleAir calibration](#purpleair-calibration)). Get one at [develop.purpleair.com](https://develop.purpleair.com). Without it, AQI falls back to Open-Meteo's model data alone. |
+| `VITE_FIRMS_KEY` | No | NASA FIRMS API key, used for nearby wildfire detection. Without it, that feature is silently disabled. |
+| `VITE_POSTHOG_KEY` / `VITE_POSTHOG_HOST` | No | PostHog analytics. Without a key, analytics are disabled. |
+
+Set these in a local `.env` file (untracked) — Vite picks up any `VITE_*`-prefixed variable automatically.

@@ -16,6 +16,7 @@ const US_STATE_ABBR = {
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search'
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const AQI_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
+const PURPLEAIR_URL = 'https://api.purpleair.com/v1/sensors'
 const FIRMS_KEY = import.meta.env.VITE_FIRMS_KEY
 
 function haversineKm(lat1, lon1, lat2, lon2) {
@@ -75,25 +76,69 @@ function pm25ToAQI(pm25) {
   return Math.round(((aqiHi - aqiLo) / (pmHi - pmLo)) * (pm25 - pmLo) + aqiLo)
 }
 
-export async function fetchAQI(latitude, longitude) {
+// US EPA correction for PurpleAir's raw (cf_1) PM2.5 reading — the same
+// correction PurpleAir/Paku apply, needed because raw sensor readings run
+// high relative to reference monitors, especially at high humidity.
+function epaCorrectPM25(cf1, humidity) {
+  const rh = humidity ?? 50
+  if (cf1 <= 343) return Math.max(0, 0.52 * cf1 - 0.085 * rh + 5.71)
+  return 0.46 * cf1 + 3.93e-4 * cf1 ** 2 + 2.97
+}
+
+// Nearest real-time sensor reading (EPA-corrected) near a point, or null if
+// no API key is configured or no sensor is found nearby.
+export async function fetchPurpleAirPM25(latitude, longitude, radiusDeg = 0.05) {
+  const purpleAirKey = import.meta.env.VITE_PURPLEAIR_KEY
+  if (!purpleAirKey) return null
+  const url =
+    `${PURPLEAIR_URL}?fields=latitude,longitude,pm2.5_cf_1,humidity,confidence` +
+    `&location_type=0&max_age=3600` +
+    `&nwlat=${latitude + radiusDeg}&nwlng=${longitude - radiusDeg}` +
+    `&selat=${latitude - radiusDeg}&selng=${longitude + radiusDeg}`
+  const res = await fetch(url, { headers: { 'X-API-Key': purpleAirKey } })
+  if (!res.ok) return null
+  const data = await res.json()
+  const fields = data.fields
+  const rows = data.data
+  if (!fields || !rows?.length) return null
+
+  const latIdx = fields.indexOf('latitude')
+  const lonIdx = fields.indexOf('longitude')
+  const pmIdx = fields.indexOf('pm2.5_cf_1')
+  const humIdx = fields.indexOf('humidity')
+  const confIdx = fields.indexOf('confidence')
+
+  let nearest = null
+  let nearestDist = Infinity
+  for (const row of rows) {
+    if (row[pmIdx] == null) continue
+    if (confIdx !== -1 && row[confIdx] != null && row[confIdx] < 90) continue
+    const dist = haversineKm(latitude, longitude, row[latIdx], row[lonIdx])
+    if (dist < nearestDist) {
+      nearestDist = dist
+      nearest = row
+    }
+  }
+  if (!nearest) return null
+  return epaCorrectPM25(nearest[pmIdx], humIdx !== -1 ? nearest[humIdx] : null)
+}
+
+async function fetchOpenMeteoAQI(latitude, longitude) {
   const url =
     `${AQI_URL}?latitude=${latitude}&longitude=${longitude}` +
     `&current=pm2_5&hourly=pm2_5&timezone=auto&forecast_days=2`
   const res = await fetch(url)
-  if (!res.ok) return { currentAQI: null, forecastAQI: null }
+  if (!res.ok) return null
   const data = await res.json()
 
-  const currentAQI = data.current?.pm2_5 != null
-    ? pm25ToAQI(data.current.pm2_5)
-    : null
+  const currentPM25 = data.current?.pm2_5 ?? null
 
   const times = data.hourly?.time
   const pm25Values = data.hourly?.pm2_5
-  if (!times?.length) return { currentAQI, forecastAQI: null }
+  if (!times?.length) return { currentPM25, overnightPM25Hours: [] }
 
   const now = new Date()
-  const overnightPM25 = []
-  const overnightAQIHours = []
+  const overnightPM25Hours = []
   let inWindow = false
   for (let i = 0; i < times.length; i++) {
     const t = new Date(times[i])
@@ -101,20 +146,46 @@ export async function fetchAQI(latitude, longitude) {
     const hour = parseInt(times[i].slice(11, 13), 10)
     if (OVERNIGHT_HOURS.has(hour)) {
       inWindow = true
-      if (pm25Values[i] != null) {
-        overnightPM25.push(pm25Values[i])
-        const aqi = pm25ToAQI(pm25Values[i])
-        if (aqi != null) overnightAQIHours.push({ hour, aqi })
-      }
+      if (pm25Values[i] != null) overnightPM25Hours.push({ hour, pm25: pm25Values[i] })
     } else if (inWindow) {
       break
     }
   }
+  return { currentPM25, overnightPM25Hours }
+}
 
-  if (!overnightPM25.length) return { currentAQI, forecastAQI: null, overnightAQIHours: [] }
-  const top4 = [...overnightPM25].sort((a, b) => b - a).slice(0, 4)
-  const avgPM25 = top4.reduce((sum, v) => sum + v, 0) / top4.length
-  return { currentAQI, forecastAQI: pm25ToAQI(avgPM25), overnightAQIHours }
+// Open-Meteo's air quality data is a coarse-resolution regional model, so its
+// absolute values can drift far from what a nearby real sensor reads. When a
+// PurpleAir sensor is available nearby, we compute the offset between its
+// EPA-corrected current reading and Open-Meteo's current reading, then apply
+// that same offset to Open-Meteo's overnight forecast — keeping the forecast
+// look-ahead PurpleAir/AirNow can't provide, while grounding it in local
+// conditions.
+export async function fetchAQI(latitude, longitude) {
+  const [openMeteo, purpleAirPM25] = await Promise.all([
+    fetchOpenMeteoAQI(latitude, longitude),
+    fetchPurpleAirPM25(latitude, longitude).catch(() => null),
+  ])
+  if (!openMeteo) return { currentAQI: null, forecastAQI: null }
+
+  const { currentPM25, overnightPM25Hours } = openMeteo
+  const offset = (purpleAirPM25 != null && currentPM25 != null) ? purpleAirPM25 - currentPM25 : 0
+
+  const currentAQI = purpleAirPM25 != null ? pm25ToAQI(purpleAirPM25)
+    : currentPM25 != null ? pm25ToAQI(currentPM25)
+    : null
+
+  if (!overnightPM25Hours.length) return { currentAQI, forecastAQI: null, overnightAQIHours: [] }
+
+  const top4 = [...overnightPM25Hours].sort((a, b) => b.pm25 - a.pm25).slice(0, 4)
+  const avgPM25 = top4.reduce((sum, h) => sum + h.pm25, 0) / top4.length
+  const forecastAQI = pm25ToAQI(Math.max(0, avgPM25 + offset))
+  const overnightAQIHours = overnightPM25Hours.map(h => ({
+    hour: h.hour,
+    aqi: pm25ToAQI(Math.max(0, h.pm25 + offset)),
+  }))
+
+  return { currentAQI, forecastAQI, overnightAQIHours }
 }
 
 function formatResult(r) {
