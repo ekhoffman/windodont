@@ -85,6 +85,8 @@ export default function App() {
   const [reasonKey, setReasonKey]                 = useState(initialCache?.reasonKey               ?? null)
   const [overnightTempHours, setOvernightTempHours] = useState(initialCache?.overnightTempHours   ?? null)
   const [overnightAQIHours, setOvernightAQIHours]   = useState(initialCache?.overnightAQIHours    ?? null)
+  const [recentTempHours, setRecentTempHours]       = useState(initialCache?.recentTempHours      ?? null)
+  const [recentAQIHours, setRecentAQIHours]         = useState(initialCache?.recentAQIHours       ?? null)
   const [settings, setSettings] = useState(() => {
     try {
       const saved = localStorage.getItem(SETTINGS_KEY)
@@ -93,6 +95,7 @@ export default function App() {
   })
   const [nearbyFire, setNearbyFire] = useState(false)
   const [showChart, setShowChart] = useState(null)
+  const [chartRange, setChartRange] = useState(null) // 'overnight' | 'recent'
   const [chartClosing, setChartClosing] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -124,7 +127,10 @@ export default function App() {
       fetchWeatherData(location.latitude, location.longitude),
       fetchAQI(location.latitude, location.longitude).catch(() => ({ currentAQI: null, forecastAQI: null })),
     ])
-      .then(([{ currentTemp: temp, overnightLow: low, afternoonAvg: avg, overnightTempHours: tempHours }, { currentAQI: cur, forecastAQI: forecast, overnightAQIHours: aqiHours }]) => {
+      .then(([
+        { currentTemp: temp, overnightLow: low, afternoonAvg: avg, overnightTempHours: tempHours, recentTempHours: recentTemp },
+        { currentAQI: cur, forecastAQI: forecast, overnightAQIHours: aqiHours, recentAQIHours: recentAqi },
+      ]) => {
         if (cancelled) return
         const { result, reason: why, reasonKey: rKey } = decide(low, avg, forecast, settings, temp)
         setCurrentTemp(temp)
@@ -137,6 +143,8 @@ export default function App() {
         setReasonKey(rKey)
         setOvernightTempHours(tempHours ?? null)
         setOvernightAQIHours(aqiHours ?? null)
+        setRecentTempHours(recentTemp ?? null)
+        setRecentAQIHours(recentAqi ?? null)
         lastFetchedAt.current = Date.now()
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify({
@@ -151,6 +159,8 @@ export default function App() {
             reasonKey: rKey,
             overnightTempHours: tempHours ?? null,
             overnightAQIHours: aqiHours ?? null,
+            recentTempHours: recentTemp ?? null,
+            recentAQIHours: recentAqi ?? null,
             fetchedAt: lastFetchedAt.current,
           }))
         } catch { /* storage full — ignore */ }
@@ -222,7 +232,7 @@ export default function App() {
         }
       }, 50)
     }
-  }, [showChart])
+  }, [showChart, chartRange])
 
   useEffect(() => {
     if (overnightLow == null || afternoonAvg == null) return
@@ -251,15 +261,16 @@ export default function App() {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(newSettings)) } catch {}
   }
 
-  function openChart(type) {
-    posthog.capture('chart_opened', { type })
+  function openChart(type, range = 'overnight') {
+    posthog.capture('chart_opened', { type, range })
     setShowChart(type)
+    setChartRange(range)
   }
 
   function closeChart() {
     if (window.innerWidth < 640) window.scrollTo(0, 0)
     setChartClosing(true)
-    setTimeout(() => { setChartClosing(false); setShowChart(null) }, 300)
+    setTimeout(() => { setChartClosing(false); setShowChart(null); setChartRange(null) }, 300)
   }
 
   useEffect(() => {
@@ -276,6 +287,7 @@ export default function App() {
     setShowResult(false)
     setShowNumbers(null)
     setShowChart(null)
+    setChartRange(null)
     setCurrentTemp(null)
     setOvernightLow(null)
     setAfternoonAvg(null)
@@ -283,6 +295,8 @@ export default function App() {
     setForecastAQI(null)
     setOvernightTempHours(null)
     setOvernightAQIHours(null)
+    setRecentTempHours(null)
+    setRecentAQIHours(null)
     setNearbyFire(false)
   }
 
@@ -547,27 +561,43 @@ export default function App() {
               <div className="mt-3 grid grid-cols-[auto_auto] gap-y-1 w-fit text-sm">
                 {currentTemp != null && (
                   <>
-                    <span className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-500 text-white rounded-l-full border border-r-0 border-slate-200">
+                    <button
+                      onClick={() => (showChart === 'temp' && chartRange === 'recent') ? closeChart() : openChart('temp', 'recent')}
+                      aria-label="Show last 9 hours temperature chart"
+                      className={`flex items-center gap-1.5 px-2 py-0.5 bg-slate-500 text-white rounded-l-full border border-r-0 hover:bg-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${showChart && chartRange === 'recent' ? 'border-sky-400' : 'border-slate-200'}`}
+                    >
                       <ClockIcon />Now
-                    </span>
-                    <span className="flex items-center gap-3 px-2 py-0.5 bg-gray-50 text-slate-600 rounded-r-full border border-l-0 border-slate-200">
-                      <span className="flex items-center gap-0.5"><ThermometerIcon />{Math.round(currentTemp)}°F</span>
+                    </button>
+                    <div className={`flex items-center gap-3 px-2 py-0.5 bg-gray-50 text-slate-600 rounded-r-full border border-l-0 transition-colors ${showChart && chartRange === 'recent' ? 'border-sky-400' : 'border-slate-200'}`}>
+                      <button
+                        onClick={() => (showChart === 'temp' && chartRange === 'recent') ? closeChart() : openChart('temp', 'recent')}
+                        aria-label={`Current temperature: ${Math.round(currentTemp)}°F — show last 9 hours`}
+                        className="flex items-center gap-0.5 hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
+                      >
+                        <ThermometerIcon />{Math.round(currentTemp)}°F
+                      </button>
                       {currentAQI != null && (
-                        <span className={`flex items-center gap-0.5 ${aqiLabel(currentAQI).color}`}><AirIcon />{currentAQI}</span>
+                        <button
+                          onClick={() => (showChart === 'aqi' && chartRange === 'recent') ? closeChart() : openChart('aqi', 'recent')}
+                          aria-label={`Current air quality: AQI ${currentAQI} — show last 9 hours`}
+                          className={`flex items-center gap-0.5 hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded ${aqiLabel(currentAQI).color}`}
+                        >
+                          <AirIcon />{currentAQI}
+                        </button>
                       )}
-                    </span>
+                    </div>
                   </>
                 )}
                 <button
-                  onClick={() => showChart === 'temp' ? closeChart() : openChart('temp')}
+                  onClick={() => (showChart === 'temp' && chartRange === 'overnight') ? closeChart() : openChart('temp', 'overnight')}
                   aria-label="Show overnight temperature chart"
-                  className={`flex items-center gap-1.5 px-2 py-0.5 bg-slate-500 text-white rounded-l-full border border-r-0 hover:bg-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${showChart ? 'border-sky-400' : 'border-slate-200'}`}
+                  className={`flex items-center gap-1.5 px-2 py-0.5 bg-slate-500 text-white rounded-l-full border border-r-0 hover:bg-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${showChart && chartRange === 'overnight' ? 'border-sky-400' : 'border-slate-200'}`}
                 >
                   <MoonIcon />Tonight
                 </button>
-                <div className={`flex items-center gap-3 px-2 py-0.5 bg-gray-50 text-slate-600 rounded-r-full border border-l-0 transition-colors ${showChart ? 'border-sky-400' : 'border-slate-200'}`}>
+                <div className={`flex items-center gap-3 px-2 py-0.5 bg-gray-50 text-slate-600 rounded-r-full border border-l-0 transition-colors ${showChart && chartRange === 'overnight' ? 'border-sky-400' : 'border-slate-200'}`}>
                   <button
-                    onClick={() => showChart === 'temp' ? closeChart() : openChart('temp')}
+                    onClick={() => (showChart === 'temp' && chartRange === 'overnight') ? closeChart() : openChart('temp', 'overnight')}
                     aria-label={`Tonight's low: ${Math.round(overnightLow)}°F — show chart`}
                     className="flex items-center gap-0.5 hover:text-sky-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                   >
@@ -575,7 +605,7 @@ export default function App() {
                   </button>
                   {forecastAQI != null && (
                     <button
-                      onClick={() => showChart === 'aqi' ? closeChart() : openChart('aqi')}
+                      onClick={() => (showChart === 'aqi' && chartRange === 'overnight') ? closeChart() : openChart('aqi', 'overnight')}
                       aria-label={`Tonight's air quality: AQI ${forecastAQI} — show chart`}
                       className={`flex items-center gap-0.5 hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded ${aqiLabel(forecastAQI).color}`}
                     >
@@ -592,11 +622,21 @@ export default function App() {
       </div>
 
       {(showChart || chartClosing) && !isEditing && (() => {
-        const chartHours = showChart === 'temp' ? overnightTempHours : overnightAQIHours
+        const isRecent = chartRange === 'recent'
+        const chartHours = isRecent
+          ? (showChart === 'temp' ? recentTempHours : recentAQIHours)
+          : (showChart === 'temp' ? overnightTempHours : overnightAQIHours)
         if (!chartHours?.length) return null
+        const switchableHours = isRecent ? recentAQIHours : overnightAQIHours
         return (
           <div ref={chartRef} className={`w-full max-w-sm mt-2 transition-opacity duration-200 ${chartClosing ? 'opacity-0 pointer-events-none' : ''}`}>
-            <OvernightChart type={showChart} hours={chartHours} onSwitch={overnightAQIHours?.length ? openChart : null} onClose={closeChart} />
+            <OvernightChart
+              type={showChart}
+              hours={chartHours}
+              onSwitch={switchableHours?.length ? (type) => openChart(type, chartRange) : null}
+              onClose={closeChart}
+              rangeLabel={isRecent ? 'recent' : 'overnight'}
+            />
           </div>
         )
       })()}

@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 
-const HOUR_LABEL = {
-  22: '10p', 23: '11p',
-  0: '12a', 1: '1a', 2: '2a', 3: '3a', 4: '4a', 5: '5a', 6: '6a',
+function formatHour(h) {
+  if (h === 0) return '12a'
+  if (h === 12) return '12p'
+  return h < 12 ? `${h}a` : `${h - 12}p`
 }
 
 const CHART_W = 260
@@ -34,7 +35,7 @@ function CloseIcon() {
   )
 }
 
-export default function OvernightChart({ type, hours, onSwitch, onClose }) {
+export default function OvernightChart({ type, hours, onSwitch, onClose, rangeLabel = 'overnight' }) {
   const [hoveredHour, setHoveredHour] = useState(null)
   const [selectedHour, setSelectedHour] = useState(null)
 
@@ -84,8 +85,8 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
   const inactiveTabCls = 'flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded'
 
   const srSummary = type === 'temp'
-    ? `4 coldest overnight hours: ${top4.map(h => `${HOUR_LABEL[h.hour] ?? h.hour} ${Math.round(h.temp)}°`).join(', ')}`
-    : `4 worst overnight hours: ${top4.map(h => `${HOUR_LABEL[h.hour] ?? h.hour} AQI ${Math.round(h.aqi)}`).join(', ')}`
+    ? `4 coldest ${rangeLabel} hours: ${top4.map(h => `${formatHour(h.hour)} ${Math.round(h.temp)}°`).join(', ')}`
+    : `4 worst ${rangeLabel} hours: ${top4.map(h => `${formatHour(h.hour)} AQI ${Math.round(h.aqi)}`).join(', ')}`
 
   return (
     <div className="w-full flex flex-col mt-1 border border-slate-200 rounded-lg" aria-live="polite">
@@ -127,7 +128,7 @@ export default function OvernightChart({ type, hours, onSwitch, onClose }) {
             const hovered = hoveredHour === h.hour
             const selected = selectedHour === h.hour
             const showValue = highlight || hovered || selected
-            const label = HOUR_LABEL[h.hour] ?? String(h.hour)
+            const label = formatHour(h.hour)
             const displayValue = type === 'temp' ? `${value}°` : String(value)
             const color = type === 'temp' ? '#38bdf8' : aqiStyle(value).bar
             return (
