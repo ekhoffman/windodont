@@ -269,7 +269,7 @@ describe('fetchAQI — PurpleAir calibration', () => {
 
   function mockFetchWithPurpleAir(openMeteoPayload, purpleAirRows) {
     global.fetch = vi.fn((url) => {
-      if (String(url).includes('purpleair.com')) {
+      if (String(url).includes('/api/purpleair/')) {
         return Promise.resolve({
           ok: true,
           json: async () => ({
@@ -283,7 +283,6 @@ describe('fetchAQI — PurpleAir calibration', () => {
   }
 
   it('offsets current and forecast AQI by the gap between PurpleAir and Open-Meteo current readings', async () => {
-    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
     vi.setSystemTime(new Date('2026-05-09T18:00:00'))
 
     const pm25 = Array(48).fill(5)
@@ -308,7 +307,6 @@ describe('fetchAQI — PurpleAir calibration', () => {
   })
 
   it('falls back to Open-Meteo alone when no PurpleAir sensor is nearby', async () => {
-    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
     vi.setSystemTime(new Date('2026-05-09T18:00:00'))
 
     const payload = makeAQIResponse({ date: '2026-05-09', pm25ByHour: Array(48).fill(5) })
@@ -320,7 +318,6 @@ describe('fetchAQI — PurpleAir calibration', () => {
   })
 
   it('ignores low-confidence PurpleAir sensors', async () => {
-    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
     vi.setSystemTime(new Date('2026-05-09T18:00:00'))
 
     const payload = makeAQIResponse({ date: '2026-05-09', pm25ByHour: Array(48).fill(5) })
@@ -355,7 +352,6 @@ describe('fetchAQI — PurpleAir real history', () => {
   }
 
   it('uses real PurpleAir sensor history for recentAQIHours instead of Open-Meteo history', async () => {
-    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
     vi.setSystemTime(new Date('2026-05-09T18:00:00'))
 
     const payload = makeAQIResponse({ date: '2026-05-09', pm25ByHour: Array(48).fill(5) })
@@ -376,7 +372,7 @@ describe('fetchAQI — PurpleAir real history', () => {
           json: async () => ({ fields: ['time_stamp', 'pm2.5_cf_1', 'humidity'], data: historyRows }),
         })
       }
-      if (u.includes('purpleair.com')) {
+      if (u.includes('/api/purpleair/')) {
         return Promise.resolve({
           ok: true,
           json: async () => ({
@@ -402,15 +398,12 @@ describe('fetchPurpleAirPM25', () => {
     vi.unstubAllEnvs()
   })
 
-  it('returns null when no API key is configured', async () => {
-    vi.stubEnv('VITE_PURPLEAIR_KEY', '')  // override any real key from a local .env
-    global.fetch = vi.fn()
+  it('returns null when PurpleAir is not available', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503 })
     expect(await fetchPurpleAirPM25(47.6, -122.3)).toBeNull()
-    expect(global.fetch).not.toHaveBeenCalled()
   })
 
   it('picks the nearest high-confidence sensor and applies the EPA correction', async () => {
-    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -432,22 +425,18 @@ describe('fetchPurpleAirHistory', () => {
     vi.unstubAllEnvs()
   })
 
-  it('returns null when no API key is configured', async () => {
-    vi.stubEnv('VITE_PURPLEAIR_KEY', '')  // override any real key from a local .env
-    global.fetch = vi.fn()
+  it('returns null when PurpleAir is not available', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503 })
     expect(await fetchPurpleAirHistory(999)).toBeNull()
-    expect(global.fetch).not.toHaveBeenCalled()
   })
 
   it('returns null when no sensor index is given', async () => {
-    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
     global.fetch = vi.fn()
     expect(await fetchPurpleAirHistory(null)).toBeNull()
     expect(global.fetch).not.toHaveBeenCalled()
   })
 
   it('sorts by timestamp and applies the EPA correction to each hour', async () => {
-    vi.stubEnv('VITE_PURPLEAIR_KEY', 'test-key')
     const ts2 = 1_800_003_600
     const ts1 = ts2 - 3600
     global.fetch = vi.fn().mockResolvedValue({

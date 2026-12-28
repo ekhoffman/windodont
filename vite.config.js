@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // `npm run dev` serves the page only; run `npm run dev:api` alongside it for /api.
+  server: { proxy: { '/api': 'http://localhost:8788' } },
   build: {
     rollupOptions: {
       output: {

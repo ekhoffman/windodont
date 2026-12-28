@@ -16,7 +16,8 @@ const US_STATE_ABBR = {
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search'
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const AQI_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
-const PURPLEAIR_URL = 'https://api.purpleair.com/v1/sensors'
+// Our own endpoint (functions/api/purpleair), which holds the PurpleAir key.
+const PURPLEAIR_URL = '/api/purpleair'
 const FIRMS_KEY = import.meta.env.VITE_FIRMS_KEY
 
 function haversineKm(lat1, lon1, lat2, lon2) {
@@ -86,17 +87,10 @@ function epaCorrectPM25(cf1, humidity) {
 }
 
 // Nearest sensor's EPA-corrected current PM2.5 reading and its sensor_index
-// (for pulling real history from that same sensor), or null if no API key is
-// configured or no sensor is found nearby.
-export async function fetchNearestPurpleAirSensor(latitude, longitude, radiusDeg = 0.05) {
-  const purpleAirKey = import.meta.env.VITE_PURPLEAIR_KEY
-  if (!purpleAirKey) return null
-  const url =
-    `${PURPLEAIR_URL}?fields=sensor_index,latitude,longitude,pm2.5_cf_1,humidity,confidence` +
-    `&location_type=0&max_age=3600` +
-    `&nwlat=${latitude + radiusDeg}&nwlng=${longitude - radiusDeg}` +
-    `&selat=${latitude - radiusDeg}&selng=${longitude + radiusDeg}`
-  const res = await fetch(url, { headers: { 'X-API-Key': purpleAirKey } })
+// (for pulling real history from that same sensor), or null if PurpleAir isn't
+// available or no sensor is found nearby.
+export async function fetchNearestPurpleAirSensor(latitude, longitude) {
+  const res = await fetch(`${PURPLEAIR_URL}/sensors?lat=${latitude}&lng=${longitude}`)
   if (!res.ok) return null
   const data = await res.json()
   const fields = data.fields
@@ -129,24 +123,18 @@ export async function fetchNearestPurpleAirSensor(latitude, longitude, radiusDeg
 }
 
 // Nearest real-time sensor reading (EPA-corrected) near a point, or null if
-// no API key is configured or no sensor is found nearby.
-export async function fetchPurpleAirPM25(latitude, longitude, radiusDeg = 0.05) {
-  const sensor = await fetchNearestPurpleAirSensor(latitude, longitude, radiusDeg)
+// PurpleAir isn't available or no sensor is found nearby.
+export async function fetchPurpleAirPM25(latitude, longitude) {
+  const sensor = await fetchNearestPurpleAirSensor(latitude, longitude)
   return sensor?.pm25 ?? null
 }
 
 // Real hourly-averaged PM2.5 history (EPA-corrected) for a specific sensor,
 // covering the last `hours` full hours before the current, in-progress hour.
-// Returns [{ hour, pm25 }] oldest-to-newest, or null on failure/no key.
+// Returns [{ hour, pm25 }] oldest-to-newest, or null on failure.
 export async function fetchPurpleAirHistory(sensorIndex, hours = 9) {
-  const purpleAirKey = import.meta.env.VITE_PURPLEAIR_KEY
-  if (!purpleAirKey || sensorIndex == null) return null
-  const nowHourStart = Math.floor(Date.now() / 1000 / 3600) * 3600
-  const startTimestamp = nowHourStart - hours * 3600
-  const url =
-    `${PURPLEAIR_URL}/${sensorIndex}/history?fields=pm2.5_cf_1,humidity` +
-    `&average=60&start_timestamp=${startTimestamp}&end_timestamp=${nowHourStart}`
-  const res = await fetch(url, { headers: { 'X-API-Key': purpleAirKey } })
+  if (sensorIndex == null) return null
+  const res = await fetch(`${PURPLEAIR_URL}/history?sensor=${sensorIndex}&hours=${hours}`)
   if (!res.ok) return null
   const data = await res.json()
   const fields = data.fields

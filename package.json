@@ -4,6 +4,7 @@
   "description": "Windo or windon't? A simple app considering all the factors for optimal overnight air.",
   "scripts": {
     "dev": "vite",
+    "dev:api": "npm run build && npx wrangler pages dev dist --port 8788",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest",
@@ -15,7 +16,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "bugs": {
     "url": "https://github.com/ekhoffman/windodont/issues"

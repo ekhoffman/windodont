@@ -2,7 +2,7 @@
 
 A mobile-first weather app that answers one question: should you open your windows tonight for fresh air?
 
-Live at [windodont.pages.dev](https://windodont.pages.dev) · Deployed on Cloudflare Pages
+Live at [windo.wyelark.com](https://windo.wyelark.com) · Deployed on Cloudflare Pages
 
 ---
 
@@ -65,7 +65,7 @@ Open-Meteo's air quality numbers come from a coarse-resolution regional model (C
 
 To get both, `fetchAQI()` in `src/lib/api.js` blends the two: it looks up the nearest PurpleAir sensor (via `fetchPurpleAirPM25()`), applies the same [US EPA correction formula](https://www.airnow.gov/sites/default/files/2021-05/purpleair-to-airnow-conversion-0521.pdf) used by PurpleAir/Paku's "US EPA" correction setting, and computes the offset between that corrected reading and Open-Meteo's current PM2.5. That offset is then applied uniformly to Open-Meteo's overnight forecast, so the forecast trend stays intact but is grounded in local conditions rather than the regional model's raw number.
 
-This requires a free PurpleAir API read key (`VITE_PURPLEAIR_KEY` — see [Development](#development) below). Without a key, or when no sensor is within range, the app falls back to Open-Meteo's numbers alone, exactly as before.
+The lookup goes through a small Cloudflare Pages Function ([`functions/api/purpleair`](functions/api/purpleair)), so the API key stays on the server. It needs a free PurpleAir API read key (`PURPLEAIR_KEY` — see [Development](#development) below). Without a key, or when no sensor is within range, the app falls back to Open-Meteo's numbers alone, exactly as before.
 
 AQI color coding used throughout the UI:
 
@@ -80,7 +80,7 @@ AQI color coding used throughout the UI:
 
 ## Data sources and API usage
 
-All data comes from [Open-Meteo](https://open-meteo.com), which is **free for non-commercial use** with no API key required.
+Forecast data comes from [Open-Meteo](https://open-meteo.com), which is **free for non-commercial use** with no API key required.
 
 Each page load makes **two parallel API calls**:
 - `api.open-meteo.com/v1/forecast` — hourly temperature + current conditions
@@ -88,7 +88,7 @@ Each page load makes **two parallel API calls**:
 
 ### Rate limits
 
-Open-Meteo's free tier allows ~10,000 calls/day **per IP address**. Because this app runs entirely in the browser (no backend server), each user's device has its own rate limit — there is no shared server IP to exhaust.
+Open-Meteo's free tier allows ~10,000 calls/day **per IP address**. Because the browser calls Open-Meteo directly, each user's device has its own rate limit — there is no shared server IP to exhaust.
 
 Practical ceiling per user: the app caches results for 1 hour in `localStorage` and re-fetches only when the tab becomes visible after the cache has gone stale. A single user would need to reload ~5,000 times in a day to approach the limit — not a realistic concern.
 
@@ -158,8 +158,22 @@ npm run build     # production build
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `VITE_PURPLEAIR_KEY` | No | Free PurpleAir API read key, used to calibrate AQI against the nearest local sensor (see [PurpleAir calibration](#purpleair-calibration)). Get one at [develop.purpleair.com](https://develop.purpleair.com). Without it, AQI falls back to Open-Meteo's model data alone. |
+| `PURPLEAIR_KEY` | No | Server-side only. Free PurpleAir API read key, used to calibrate AQI against the nearest local sensor (see [PurpleAir calibration](#purpleair-calibration)). Get one at [develop.purpleair.com](https://develop.purpleair.com). Without it, AQI falls back to Open-Meteo's model data alone. |
 | `VITE_FIRMS_KEY` | No | NASA FIRMS API key, used for nearby wildfire detection. Without it, that feature is silently disabled. |
 | `VITE_POSTHOG_KEY` / `VITE_POSTHOG_HOST` | No | PostHog analytics. Without a key, analytics are disabled. |
 
-Set these in a local `.env` file (untracked) — Vite picks up any `VITE_*`-prefixed variable automatically.
+Set the `VITE_*` variables in a local `.env` file (untracked). Vite builds them into the public page, so never put a private key in one.
+
+`PURPLEAIR_KEY` goes in a local `.dev.vars` file (untracked), and in production it's a Cloudflare Pages secret:
+
+```bash
+npx wrangler pages secret put PURPLEAIR_KEY --project-name windodont
+```
+
+To use PurpleAir locally, run `npm run dev:api` in a second terminal alongside `npm run dev`.
+
+---
+
+## License
+
+[MIT](LICENSE)
