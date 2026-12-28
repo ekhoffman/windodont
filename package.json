@@ -21,7 +21,7 @@
   "bugs": {
     "url": "https://github.com/ekhoffman/windodont/issues"
   },
-  "homepage": "https://github.com/ekhoffman/windodont#readme",
+  "homepage": "https://windo.wyelark.com",
   "dependencies": {
     "posthog-js": "^1.376.0",
     "react": "^19.2.6",
